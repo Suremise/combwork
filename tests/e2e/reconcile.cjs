@@ -28,9 +28,12 @@ const git = (cwd, ...a) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'u
   lib.gitProject(alpha, { 'a.txt': 'one\n', '.gitignore': '.combwork/\n' })
   git(alpha, 'branch', '-M', 'main')
   git(alpha, 'worktree', 'add', '-q', '-b', 'card', wt, 'main')
-  // The builder works in that worktree, on `card`, merging back into main.
+  // The builder works in that worktree, on `card`, merging back into main. The project has the options the 1.0 upgrade
+  // wrote for it (slots, since an agent has a worktree; every check off): with none, its cards would start in the project
+  // folder, as any project's with no options do, since that upgrade's adoption went (HI-3619, HI-3631).
   fs.mkdirSync(path.join(alpha, '.combwork'), { recursive: true })
-  fs.writeFileSync(path.join(alpha, '.combwork', 'project.json'), JSON.stringify({ version: 2, agents: [{ id: 'b1', name: 'Builder', provider: 'claude-code', worktree: { path: wt, branch: 'card', base: 'main' } }] }))
+  const upgraded = { platform: 'git', preset: null, options: { review: 'none', noSelfReview: false, finish: 'notChecked', folder: 'slots' } }
+  fs.writeFileSync(path.join(alpha, '.combwork', 'project.json'), JSON.stringify({ version: 2, agents: [{ id: 'b1', name: 'Builder', provider: 'claude-code', worktree: { path: wt, branch: 'card', base: 'main' } }], workflow: upgraded }))
   lib.enableProviders(userData)
 
   const env = lib.combworkEnv({ CW_USER_DATA: userData, CW_API_PORT: lib.port(47930) })
