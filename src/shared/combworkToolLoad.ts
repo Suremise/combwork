@@ -57,11 +57,16 @@ export function argumentHint(tool: string, schema: Schema, args: Record<string, 
  * in cw_read_task, cw_update_task and cw_start_task, and `card` in cw_start_card, cw_submit, cw_ask_assistant and the
  * intents (`*`: whichever a tool lacks); a message's words are `text` in cw_message_agent (cw_notify calls them
  * `message`); a shared note is `path` (its listing names notes), a setting `id`. Each with the types its canonical takes.
+ * HI-3633: a card is also `task`, as Combwork's tools and board name it (cw_read_task, the task board): a batch of five
+ * cw_read_task calls with `task` was refused whole, sent before its schema was loaded. An entry with `since` came after
+ * HI-3361's set, which the failure count's naming subtotal keeps to (namingFailure), so its counts stay comparable.
  */
-export const ARG_ALIASES: Readonly<Record<string, readonly { from: string; to: string; types: readonly string[] }[]>> = {
+export const ARG_ALIASES: Readonly<Record<string, readonly { from: string; to: string; types: readonly string[]; since?: string }[]>> = {
   '*': [
     { from: 'number', to: 'card', types: ['string', 'number'] },
-    { from: 'card', to: 'number', types: ['string', 'number'] }
+    { from: 'card', to: 'number', types: ['string', 'number'] },
+    { from: 'task', to: 'number', types: ['string', 'number'], since: 'HI-3633' },
+    { from: 'task', to: 'card', types: ['string', 'number'], since: 'HI-3633' }
   ],
   cw_message_agent: [{ from: 'message', to: 'text', types: ['string'] }],
   cw_read_shared_note: [{ from: 'name', to: 'path', types: ['string'] }],
@@ -73,12 +78,16 @@ export const ARG_ALIASES: Readonly<Record<string, readonly { from: string; to: s
  * every check: only where the tool has the canonical name and not the alias (`has`: its schema's properties), the
  * canonical isn't given (undefined: `null` or `""` count as given), and the alias's value is of a type the canonical
  * takes. The alias is then removed and the canonical set; anything else is left as it was, so a call that doesn't fit is
- * refused as before. The same test decides what the failure count (scripts/toolFailures.mjs) calls a naming failure.
+ * refused as before. An alias the tool could take as two of its names (`task` where it has both `card` and `number`) is
+ * left as given. The same test decides what the failure count (scripts/toolFailures.mjs) calls a naming failure, with
+ * `original` (HI-3361's entries only, none with `since`).
  */
-export function withAliases(tool: string, has: (name: string) => boolean, args: Record<string, unknown>): Record<string, unknown> {
+export function withAliases(tool: string, has: (name: string) => boolean, args: Record<string, unknown>, original = false): Record<string, unknown> {
+  const all = [...(ARG_ALIASES[tool] ?? []), ...ARG_ALIASES['*']].filter((a) => !original || !a.since)
   let out = args
-  for (const a of [...(ARG_ALIASES[tool] ?? []), ...ARG_ALIASES['*']]) {
+  for (const a of all) {
     if (!has(a.to) || has(a.from) || out[a.to] !== undefined || out[a.from] === undefined || !a.types.includes(typeof out[a.from])) continue
+    if (all.some((b) => b !== a && b.from === a.from && b.to !== a.to && has(b.to))) continue
     const { [a.from]: value, ...rest } = out
     out = { ...rest, [a.to]: value }
   }

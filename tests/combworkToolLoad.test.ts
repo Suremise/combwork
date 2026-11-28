@@ -98,6 +98,18 @@ describe("an argument Combwork's own tools name two ways, taken as meant (HI-336
     expect(withAliases('cw_ask_assistant', schema('card', 'text'), { card: 'HI-1', message: 'hi' })).toEqual({ card: 'HI-1', message: 'hi' })
   })
 
+  it("HI-3633: a card as `task` (the task board's name) where the tool takes `number` or `card`: HI-3630's five-read batch reads", () => {
+    for (const key of ['CL-417', 'CL-418', 'CL-419', 'CL-420', 'CL-422']) expect(withAliases('cw_read_task', schema('number', 'comments', 'latestComment'), { task: key })).toEqual({ number: key })
+    expect(withAliases('cw_start_card', schema('card'), { task: 12 })).toEqual({ card: 12 })
+    // The tool's own name wins, a wrong type is left, and a tool taking both `card` and `number` gets neither from `task`.
+    expect(withAliases('cw_read_task', schema('number'), { number: 'HI-1', task: 'HI-2' })).toEqual({ number: 'HI-1', task: 'HI-2' })
+    expect(withAliases('cw_read_task', schema('number'), { task: ['HI-1'] })).toEqual({ task: ['HI-1'] })
+    expect(withAliases('cw_x', schema('card', 'number'), { task: 'HI-1' })).toEqual({ task: 'HI-1' })
+    // HI-3361's set only (`original`, the failure count's naming subtotal): `task` is left as given.
+    expect(withAliases('cw_read_task', schema('number'), { task: 'HI-1' }, true)).toEqual({ task: 'HI-1' })
+    expect(withAliases('cw_read_task', schema('number'), { card: 'HI-1' }, true)).toEqual({ number: 'HI-1' })
+  })
+
   it('the map names only Combwork tools and never a project, agent or actor', () => {
     for (const t of Object.keys(ARG_ALIASES).filter((k) => k !== '*')) expect(CW_TOOLS).toContain(t)
     for (const a of Object.values(ARG_ALIASES).flat()) for (const n of [a.from, a.to]) expect(['project', 'agent', 'actor', 'builder', 'reviewer', 'by']).not.toContain(n)

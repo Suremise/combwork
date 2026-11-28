@@ -67,7 +67,8 @@ export function namingFailure(tool, text, input) {
   const missing = [...new Set([...names(/; missing: ([^;.\n]*)/.exec(text)?.[1]), ...(required ? [required] : [])])]
   const lacks = new Set(names(/; not: ([^.\n]*)/.exec(text)?.[1]))
   const takes = new Set([...names(takesM[1]), ...missing])
-  const fixed = withAliases(tool, (n) => takes.has(n) && !lacks.has(n), input)
+  // HI-3361's aliases only (original), so the subtotal counts as it did before later ones (HI-3633's `task`).
+  const fixed = withAliases(tool, (n) => takes.has(n) && !lacks.has(n), input, true)
   return missing.length > 0 && missing.every((n) => input[n] === undefined && fixed[n] !== undefined)
 }
 
