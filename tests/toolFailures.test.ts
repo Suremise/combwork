@@ -122,6 +122,14 @@ describe("a schema failure of Combwork's own naming (argNaming, HI-3361): the br
     expect(namingFailure('cw_start_card', startCard, { card: null, number: 'AB-12' })).toBe(false)
   })
 
+  it("HI-3633: HI-3361's definition kept: a card given as `task` (aliased since) is a schema failure but not Combwork's naming, as HI-3630 counted it", () => {
+    const readTask = 'Combwork error: "undefined" is not a card number or key (12, #12 or HI-12) cw_read_task takes number (required), comments, latestComment, summary, history, attachments, …; missing: number; not: task. This tool\'s input schema was not in your prompt when you called it.'
+    for (const key of ['CL-417', 'CL-418', 'CL-419', 'CL-420', 'CL-422']) {
+      expect(classify(readTask, { cw: true })).toBe('schemaNotLoaded')
+      expect(namingFailure('cw_read_task', readTask, { task: key })).toBe(false)
+    }
+  })
+
   it('no argument hint, or no input: not counted', () => {
     expect(namingFailure('cw_start_card', "Combwork error: AB-1 can't start: no slot is free.", { number: 'AB-1' })).toBe(false)
     expect(namingFailure('cw_start_card', startCard, undefined)).toBe(false)
