@@ -89,6 +89,10 @@ const check = (name, ok, extra = '') => {
       const before = dialogsAtSend.get(k) ?? 0
       if (!(await lib.until(async () => (await dialogsIn(k)) > before, DIALOG_DRAWN_MS, 200))) {
         const shown = lib.plainText(await inv('pty:buffer', k).catch(() => '')).slice(-400)
+        // The output as Copilot printed it, control sequences and all (a JSON string), for what the count read (HI-3636).
+        const raw = path.join(lib.WORK, `copilot-pty-${Date.now()}.json`)
+        fs.writeFileSync(raw, JSON.stringify(await lib.ptyOutput(page, k)))
+        console.log(`raw output of ${k}: ${raw}`)
         throw new Error(`no dialog drawn in ${k} within ${DIALOG_DRAWN_MS} ms of its prompt (${before} before it, ${await dialogsIn(k)} now), so no key was sent: ${shown}`)
       }
       // Evidence for HI-3573: the replay's own count, which the wait used before, lagging what was printed.
