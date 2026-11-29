@@ -17,6 +17,7 @@ const path = require('path')
 const http = require('http')
 const crypto = require('crypto')
 const { processes } = require('./folderProcesses.cjs')
+const { ollamaProxy, requestLine } = require('./ollamaProxy.cjs')
 // The longest a wait here waits for what it waits on: a bound for a hung run, never how long it should take (#570).
 const HUNG_MS = lib.timing('hang.step')
 // A real model turn on a local model: bounded, never how long it should take.
@@ -93,45 +94,18 @@ const ollamaModels = () => new Promise((resolve) => {
 const TRACE = path.join(lib.WORK, 'opencodereal-trace.json')
 const trace = { build: { path: PINNED, sha256: PINNED_SHA256 }, upstream: `${OLLAMA.host}:${OLLAMA.port}`, restriction: null, phases: [], requests: [] }
 let phase = 'launch'
+/** The trace on disk as it grows (HI-3641, as opencodereal-dirs.cjs): a run stopped at the runner's cap keeps it. */
+const saveTrace = () => {
+  try {
+    fs.writeFileSync(TRACE, JSON.stringify(trace, null, 2))
+  } catch {}
+}
 const enter = (name) => {
   phase = name
   trace.phases.push({ at: new Date().toISOString(), phase: name })
+  saveTrace()
 }
 
-/** A logging proxy to the local Ollama: each request's method, path and model kept (HI-2758's proxy.cjs), in `trace`. */
-function proxy() {
-  const seen = trace.requests
-  const srv = http.createServer((req, res) => {
-    const chunks = []
-    req.on('data', (c) => chunks.push(c))
-    req.on('end', () => {
-      const body = Buffer.concat(chunks)
-      let model = null
-      let effort = null
-      try {
-        const j = JSON.parse(body.toString('utf8'))
-        model = j.model ?? null
-        effort = j.reasoning_effort ?? null
-      } catch {}
-      const entry = { at: new Date().toISOString(), phase, method: req.method, path: req.url, model, reasoning_effort: effort, upstream: trace.upstream, status: null }
-      seen.push(entry)
-      const headers = { ...req.headers, host: `${OLLAMA.host}:${OLLAMA.port}` }
-      delete headers.authorization
-      const up = http.request({ ...OLLAMA, method: req.method, path: req.url, headers }, (ur) => {
-        entry.status = ur.statusCode
-        res.writeHead(ur.statusCode, ur.headers)
-        ur.pipe(res)
-      })
-      up.on('error', (e) => {
-        entry.status = 502
-        res.writeHead(502)
-        res.end(String(e))
-      })
-      up.end(body)
-    })
-  })
-  return new Promise((resolve) => srv.listen(0, '127.0.0.1', () => resolve({ port: srv.address().port, seen, close: () => new Promise((c) => (srv.closeAllConnections?.(), srv.close(c))) })))
-}
 
 ;(async () => {
   // --- What it needs: the pinned build, and the local Ollama with its model.
@@ -154,7 +128,8 @@ function proxy() {
   cfg.settings.providers.opencode = { ...cfg.settings.providers.opencode, executablePath: PINNED }
   cfg.settings.general = { ...cfg.settings.general, confirmOnQuit: 'never' }
   fs.writeFileSync(cfgFile, JSON.stringify(cfg, null, 2))
-  const px = await proxy()
+  // The proxy caps each request's output (ollamaProxy.cjs OUTPUT_CAP, HI-3641) and keeps its effort for HI-2767's check.
+  const px = { seen: trace.requests, ...(await ollamaProxy({ upstream: OLLAMA, requests: trace.requests, phase: () => phase, extra: (j) => ({ reasoning_effort: j.reasoning_effort ?? null, upstream: trace.upstream }), changed: saveTrace })) }
   const seam = { id: 'cwtest', baseURL: `http://127.0.0.1:${px.port}/v1`, model: MODEL }
   const { app, inv, page } = await lib.launch({ userData, env: { CW_API_PORT: lib.port(47905), CW_TEST_OPENCODE_PROVIDER: JSON.stringify(seam), CW_TEST_CLI_HOME_CONNECTION: '0' } })
   // This test's opencode processes: the pinned build's (no other suite or agent runs it).
@@ -231,6 +206,8 @@ function proxy() {
       return /\bOK\b/.test(after) ? s : null
     }, TURN_MS)
     check('…its reply is shown in the pane', !!answered, (await screen()).slice(-600))
+    // Not answered: what its model requests did, in the log (HI-3641), which a run stopped at the runner's cap keeps.
+    if (!answered) console.log(`INFO prompt: no reply within ${TURN_MS / 1000} s; its model requests: ${JSON.stringify(px.seen.filter((r) => r.phase === 'prompt').map(requestLine))}`)
     check(`…every model request went to the local proxy for ${MODEL}`, px.seen.length > 0 && px.seen.every((r) => r.path.startsWith('/v1/') && (r.model === null || r.model === MODEL)), JSON.stringify(px.seen))
     const asked = px.seen.filter((r) => r.phase === 'prompt' && r.reasoning_effort !== null)
     check('…the typed prompt\'s requests carry its effort: reasoning_effort low (HI-2767)', asked.length > 0 && asked.every((r) => r.reasoning_effort === 'low'), JSON.stringify(px.seen.map((r) => [r.phase, r.reasoning_effort])))
