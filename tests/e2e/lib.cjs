@@ -984,16 +984,15 @@ const ENVIRONMENT = [
   { why: 'network', re: /API Error: (?:Connection error|Request timed out)|unable to connect to (?:the )?(?:Anthropic )?API|stream disconnected before completion|error sending request for url \(https:\/\/[\w.]*(?:openai|chatgpt)|ENOTFOUND [\w.]*(?:anthropic|openai|chatgpt)/i }
 ]
 /**
- * Terminal text as plain words: control sequences become spaces, runs of space one. An OSC ends at BEL or at ST (ESC \),
- * and never runs past an ESC: Copilot ends its OSC 7501 with ST, and a pattern ending only at BEL took everything from
- * there to its next title (OSC 0, ended by BEL), dialogs and all (HI-3636). OSCs go first, while the ESC that ends one
- * not yet ended is still there.
+ * Terminal text as plain words: control sequences become spaces, runs of space one. The sequences go as the app's own
+ * reading of a CLI's output takes them out (src/shared/terminalText.ts: an OSC ends at BEL or at ST, HI-3636, HI-3638),
+ * loaded when first needed, so a process that only requires this file never loads TypeScript.
  */
-const plainText = (s) =>
-  String(s ?? '')
-    .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?/g, ' ')
-    .replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, ' ')
-    .replace(/\s+/g, ' ')
+let terminalText
+const plainText = (s) => {
+  terminalText ??= require('../../src/shared/terminalText.ts')
+  return terminalText.stripTerminalControls(String(s ?? '')).replace(/\s+/g, ' ')
+}
 
 /**
  * Records every terminal's output in the window as it arrives, from now on (HI-3312). pty:buffer is what a new view

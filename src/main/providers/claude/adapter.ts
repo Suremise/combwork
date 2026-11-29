@@ -16,6 +16,7 @@ import { createLogger, userText } from '../../logger'
 import { plainHttpsJson } from '../../plainHttpsJson'
 import { EDITOR_EXTENSION_PATH, EDITOR_ROOTS, compareVersions, connectionMemoryLabel, hookForwardCommand, exportSubtitleText, hookIds, keepBounded, notInstalledIssue, readFirstLine, run, runsThroughCmd, signedOutIssue, taskArgs, toSpawnable, updateIssue, updateStayedIssue, userMemoryLabel, WHERE_MS, cliProbeMs } from '../common'
 import type { StartHint } from '../../../shared/startFailure'
+import { stripTerminalControls } from '../../../shared/terminalText'
 import type { ConnectionStatus, TrustReading, TrustTarget, Ask, BackgroundTaskEvent, CatalogRead, CommandSpec, ExternalSession, HookOccurrence, LaunchContext, LaunchHooks, LiveDetails, LockDecision, NormalizedHook, ProviderAdapter, RunningJobs, SkillDelivery, SkillRoots, TranscriptTurn } from '../types'
 import { autoCompactOf, effectiveEnv, settingsScopes } from './autoCompact'
 import { rowsOfHooksTable } from '../../hookListing'
@@ -931,7 +932,7 @@ export class ClaudeCodeAdapter implements ProviderAdapter {
 
   backgroundJobIn(output: string): string | null {
     // Claude Code names the job to attach to: "… running in the background … claude attach <id>".
-    const text = output.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07/g, ' ')
+    const text = stripTerminalControls(output)
     return /background/i.test(text) ? (/\bclaude attach ([A-Za-z0-9-]{4,64})\b/.exec(text)?.[1] ?? null) : null
   }
 
