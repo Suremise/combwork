@@ -94,6 +94,8 @@ export const EVERYTHING = [
   'src/shared/coalesce.ts',
   'src/main/providers/',
   'tests/e2e/lib.cjs',
+  // lib.plainText reads a CLI's output with it (HI-3638).
+  'src/shared/terminalText.ts',
   'tests/e2e/run.mjs',
   'tests/e2e/fake-claude/',
   'tests/e2e/fake-bridge.cjs',
@@ -762,6 +764,8 @@ export const REAL_TIER = [
   'src/shared/providers/parts.ts',
   'src/shared/providers/common.ts',
   'tests/e2e/lib.cjs',
+  // lib.plainText reads a CLI's output with it (HI-3638).
+  'src/shared/terminalText.ts',
   // The environment the real CLIs are started in.
   'tests/e2e/runContext.cjs',
   'tests/e2e/codexHomeLock.mjs',
