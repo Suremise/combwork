@@ -22,6 +22,15 @@ describe('stripTerminalControls', () => {
     expect(plain('a\x1b]0;still arriving')).toBe('a')
   })
 
+  it('strips a CSI with any private marker or a colon in its parameters (HI-3639)', () => {
+    // XTVERSION, as Claude Code 2.1.326 sends it (trust-added-raw-claude-2.1.326.json); SGR mouse; a kitty keyboard query.
+    expect(plain('a\x1b[>0qb')).toBe('a b')
+    expect(plain('a\x1b[<0;10;5Mb')).toBe('a b')
+    expect(plain('a\x1b[=1;1ub')).toBe('a b')
+    expect(plain('a\x1b[38:2:1:2:3mb')).toBe('a b')
+    expect(stripTerminalControls('a\x1b[>4;2mb', '')).toBe('ab')
+  })
+
   it('puts what it is given in place of each sequence', () => {
     expect(stripTerminalControls('a\x1b[1mb\x1b]0;t\x07c', '')).toBe('abc')
     expect(stripTerminalControls('a\x1b[1mb\x1b]0;t\x1b\\c')).toBe('a b c')

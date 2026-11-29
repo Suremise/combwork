@@ -10,7 +10,9 @@
  * Plain, with no imports: the test harnesses outside the TypeScript program (tests/e2e/lib.cjs) load it too.
  */
 const OSC = /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?/g
-const CSI = /\x1b\[[0-9;?]*[ -/]*[@-~]/g
+// A CSI as ECMA-48 has it (HI-3639): parameter bytes 0x30–0x3F (digits, ; : and the private markers < = > ?),
+// intermediates 0x20–0x2F, one final byte 0x40–0x7E. So XTVERSION's \x1b[>0q goes too.
+const CSI = /\x1b\[[0-?]*[ -/]*[@-~]/g
 
 export function stripTerminalControls(s: string, by = ' '): string {
   return s.replace(OSC, by).replace(CSI, by)
