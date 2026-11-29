@@ -983,11 +983,16 @@ const ENVIRONMENT = [
   { why: 'not signed in', re: /select login method|please run \/login|not logged in|invalid api key|oauth token (?:has )?expired|oauth session expired|authentication_error|sign in with chatgpt|run `?codex login/i },
   { why: 'network', re: /API Error: (?:Connection error|Request timed out)|unable to connect to (?:the )?(?:Anthropic )?API|stream disconnected before completion|error sending request for url \(https:\/\/[\w.]*(?:openai|chatgpt)|ENOTFOUND [\w.]*(?:anthropic|openai|chatgpt)/i }
 ]
-/** Terminal text as plain words: control sequences become spaces, runs of space one. */
+/**
+ * Terminal text as plain words: control sequences become spaces, runs of space one. An OSC ends at BEL or at ST (ESC \),
+ * and never runs past an ESC: Copilot ends its OSC 7501 with ST, and a pattern ending only at BEL took everything from
+ * there to its next title (OSC 0, ended by BEL), dialogs and all (HI-3636). OSCs go first, while the ESC that ends one
+ * not yet ended is still there.
+ */
 const plainText = (s) =>
   String(s ?? '')
+    .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?/g, ' ')
     .replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, ' ')
-    .replace(/\x1b\][^\x07]*\x07/g, ' ')
     .replace(/\s+/g, ' ')
 
 /**
