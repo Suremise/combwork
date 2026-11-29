@@ -23,18 +23,13 @@ const path = require('path')
 const http = require('http')
 const crypto = require('crypto')
 const { processes } = require('./folderProcesses.cjs')
+const { ollamaProxy, requestLine } = require('./ollamaProxy.cjs')
 const { recordOf, readOf, writeOf, turnTools, ending, ended, questionsAsked, permissionAsks } = require('./opencodeDirsProbe.cjs')
 // The longest a wait here waits for what it waits on: a bound for a hung run, never how long it should take (#570).
 const HUNG_MS = lib.timing('hang.step')
 // A real model turn on a local model: bounded, never how long it should take.
 const TURN_MS = lib.timing('turn.realMs')
 const TRIES = 3
-// HI-3640: the most a model request may generate (the proxy sets max_tokens to it): the local model's context is 8192
-// tokens, and a request that runs past it has its start shifted out, OpenCode's instructions with it, after which qwen3
-// generated 81,920 tokens in one request (13m50s at full speed) and the turn never ended. The most a request of this
-// suite's turns generated in Ollama's log was 2,065 (p99 1,501, of 297); with a fresh session's ~4,200-token prompt this
-// keeps a request within the context. A bound on what the model writes, not on how long anything takes.
-const OUTPUT_CAP = 3072
 
 const PINNED = path.join(process.env.LOCALAPPDATA || '', 'combwork-test', 'opencode-2.2.6', 'opencode.exe')
 const PINNED_SHA256 = '98cb0aa854c7c015cf6febafa7afb872c359bfe5a823a526f3b4fd347a9e9677'
@@ -116,73 +111,6 @@ const enter = (name) => {
   trace.phases.push({ at: new Date().toISOString(), phase: name })
   saveTrace()
 }
-/** A request's line for the log: when it went out, how long it took (or that it hadn't ended), how it ended. */
-const requestLine = (r) => `${r.at.slice(11, 19)} ${r.ms === null ? `still running after ${Math.round((Date.now() - Date.parse(r.at)) / 1000)} s` : `${r.ms} ms`}, ${r.ended ?? 'open'}, finish ${r.finish ?? '?'}, ${r.outTokens ?? '?'} tokens out, max_tokens ${r.maxTokens ?? 'none'}${r.cappedTo ? ` (capped to ${r.cappedTo})` : ''}`
-/**
- * A logging proxy to the local Ollama (as opencodereal.cjs): each request's method, path, model and status, never a prompt;
- * when it ended and how (the stream's last finish_reason and completion_tokens), and its max_tokens, capped at OUTPUT_CAP.
- */
-function proxy() {
-  const srv = http.createServer((req, res) => {
-    const chunks = []
-    req.on('data', (c) => chunks.push(c))
-    req.on('end', () => {
-      let body = Buffer.concat(chunks)
-      let model = null
-      let maxTokens = null
-      let cappedTo = null
-      try {
-        const json = JSON.parse(body.toString('utf8'))
-        model = json.model ?? null
-        if (Array.isArray(json.messages)) {
-          maxTokens = json.max_tokens ?? json.max_completion_tokens ?? null
-          if (typeof maxTokens !== 'number' || maxTokens > OUTPUT_CAP) {
-            json.max_tokens = cappedTo = OUTPUT_CAP
-            delete json.max_completion_tokens
-            body = Buffer.from(JSON.stringify(json), 'utf8')
-          }
-        }
-      } catch {}
-      const entry = { at: new Date().toISOString(), phase, method: req.method, path: req.url, model, maxTokens, cappedTo, status: null, ms: null, ended: null, finish: null, outTokens: null }
-      trace.requests.push(entry)
-      saveTrace()
-      const t0 = Date.now()
-      const done = (how) => {
-        if (entry.ms !== null) return
-        entry.ms = Date.now() - t0
-        entry.ended = how
-        saveTrace()
-      }
-      const headers = { ...req.headers, host: `${OLLAMA.host}:${OLLAMA.port}`, 'content-length': String(body.length) }
-      delete headers.authorization
-      const up = http.request({ ...OLLAMA, method: req.method, path: req.url, headers }, (ur) => {
-        entry.status = ur.statusCode
-        res.writeHead(ur.statusCode, ur.headers)
-        // The stream's tail only, for its finish_reason and usage: never the text.
-        let tail = ''
-        ur.on('data', (d) => {
-          tail = (tail + d.toString('utf8')).slice(-8192)
-          const f = [...tail.matchAll(/"finish_reason":"(\w+)"/g)].pop()
-          if (f) entry.finish = f[1]
-          const u = [...tail.matchAll(/"completion_tokens":(\d+)/g)].pop()
-          if (u) entry.outTokens = Number(u[1])
-        })
-        ur.on('end', () => done('complete'))
-        ur.pipe(res)
-      })
-      // OpenCode closing its side (a stop, an interrupt) before the answer ended.
-      res.on('close', () => done(res.writableFinished ? 'complete' : 'client closed'))
-      up.on('error', (e) => {
-        entry.status = 502
-        done('upstream error')
-        res.writeHead(502)
-        res.end(String(e))
-      })
-      up.end(body)
-    })
-  })
-  return new Promise((resolve) => srv.listen(0, '127.0.0.1', () => resolve({ port: srv.address().port, close: () => new Promise((c) => (srv.closeAllConnections?.(), srv.close(c))) })))
-}
 
 
 ;(async () => {
@@ -205,7 +133,7 @@ function proxy() {
   cfg.settings.providers.opencode = { ...cfg.settings.providers.opencode, executablePath: PINNED }
   cfg.settings.general = { ...cfg.settings.general, confirmOnQuit: 'never' }
   fs.writeFileSync(cfgFile, JSON.stringify(cfg, null, 2))
-  const px = await proxy()
+  const px = await ollamaProxy({ upstream: OLLAMA, requests: trace.requests, phase: () => phase, changed: saveTrace })
   const seam = { id: 'cwtest', baseURL: `http://127.0.0.1:${px.port}/v1`, model: MODEL }
   const { app, inv, page } = await lib.launch({ userData, env: { CW_API_PORT: lib.port(47905), CW_TEST_OPENCODE_PROVIDER: JSON.stringify(seam), CW_TEST_CLI_HOME_CONNECTION: '0' } })
   const opencodeLeft = () => processes().filter((p) => String(p.commandLine ?? '').toLowerCase().includes(PINNED.toLowerCase()))
