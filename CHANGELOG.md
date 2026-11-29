@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- **Combwork reads a CLI's screen whole after a link or a state update** (HI-3638). Where a CLI ended a hidden sequence (a link, Copilot's state, a colour query) the other standard way, Combwork's reading of its output could skip everything up to the terminal's next title, so a prompt, a dialog or the answer to a mode switch drawn between them could go unseen.
 - **An agent that names a card `task` reads it** (HI-3633). Combwork's tools now take a card given as `task`, as the task board calls it, where they name it `number` or `card`. An agent calling a tool before it has loaded its arguments often guesses that name, and a batch of such reads was refused whole.
 
 - **Close Shipped Issues… offers a patch released by its pull request while its branch is still there** (HI-3613). A patch branch merged into `main` by its pull request, with its release tag on that merge, was offered only once the branch was deleted, so opening the dialog just after publishing could miss the release and its issues. It is now offered at once. A card linked to an issue that was left out because something couldn't be read is now listed as *left out*, with why, instead of the dialog saying no card was linked.

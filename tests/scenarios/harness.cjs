@@ -104,7 +104,7 @@ const sleep = lib.sleep
 const HUNG_MS = timing('hang.ui')
 /** The most of a trial's final reply its results keep (HI-2230): whole for any usual reply, bounded for a runaway one. */
 const REPLY_KEPT = 6000
-const plain = (text) => String(text).replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, ' ').replace(/\x1b\][^\x07]*\x07/g, ' ').replace(/\s+/g, ' ')
+const plain = (text) => lib.plainText(text)
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /** Tools that write or edit files: what they're given is never evidence of a read. */
 const WRITERS = /^(Write|Edit|MultiEdit|NotebookEdit|apply_patch)$/i

@@ -1,4 +1,5 @@
 import type { PermissionMode } from '../shared/types'
+import { stripTerminalControls } from '../shared/terminalText'
 
 /**
  * What Combwork recognises on a CLI's screen in one launch, for the developer console (#638): the first time its prompt shows
@@ -17,7 +18,7 @@ export class ScreenRecognition {
   /** Output as it comes: true the first time the prompt is recognised in it (across chunks), never again. */
   output(data: string): boolean {
     if (this.prompt || !this.patterns.readyOutput) return false
-    this.tail = (this.tail + data.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, ' ').replace(/\x1b\][^\x07]*\x07/g, ' ')).replace(/\s+/g, ' ').slice(-600)
+    this.tail = (this.tail + stripTerminalControls(data)).replace(/\s+/g, ' ').slice(-600)
     if (!this.patterns.readyOutput.test(this.tail)) return false
     this.prompt = true
     this.tail = ''

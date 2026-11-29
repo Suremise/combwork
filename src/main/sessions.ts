@@ -1,6 +1,7 @@
 import { endReason, type SessionEnd, type StopCause } from '../shared/sessionEnd'
 import type { ActivityTask } from '../shared/activity'
 import { maskText } from '../shared/redact'
+import { stripTerminalControls } from '../shared/terminalText'
 import { randomUUID, randomBytes } from 'crypto'
 import { StepTimes } from './stepTimes'
 import { fmt, msg, onLanguageChange, tr } from '../shared/i18n'
@@ -3470,7 +3471,7 @@ class SessionManager {
       // After a worktree's setup command, its output stays at the top of the terminal.
       continueBuffer: true,
       onData: (data) => {
-        if (l.switchTail !== undefined) l.switchTail = (l.switchTail + data.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, ' ').replace(/\x1b\][^\x07]*\x07/g, ' ')).replace(/\s+/g, ' ').slice(-2000)
+        if (l.switchTail !== undefined) l.switchTail = (l.switchTail + stripTerminalControls(data)).replace(/\s+/g, ' ').slice(-2000)
         // The CLI refusing or failing a compaction Combwork asked for sends no hook ("Not enough messages to compact.").
         this.live.get(id)?.compacting?.terminal(data)
         screen?.write(data, () => {
