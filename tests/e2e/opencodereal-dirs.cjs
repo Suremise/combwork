@@ -9,7 +9,9 @@
 // asked for the copies folder (shown as waiting for the user, OpenCode's external_directory) and, rejected, writes nothing
 // there. Any permission asked is recorded and rejected (Esc, 2.2.6's escapeKey), never approved; a question the model asks
 // with its question tool (HI-3317: qwen3 sometimes does, after its write) is a wait too, rejected the same way, but asks no
-// permission (opencodeDirsProbe.cjs questionsAsked, from its record). A turn is one by its own id (the
+// permission (opencodeDirsProbe.cjs questionsAsked, from its record). Each prompt runs in a session of its own and the
+// proxy caps what a request generates (HI-3640): the local model's context is 8192 tokens, and a prompt carrying an
+// earlier one's history ran past it, its instructions shifted out, into a request that never ended. A turn is one by its own id (the
 // turn ledger's) reaching its end; each attempt has its own files and marker, and a tool's result counts once the record
 // has it ended for that turn. A step the model never tries in three prompts makes the run SKIPPED (inconclusive), not a
 // pass (opencodeDirsProbe.cjs). The evidence goes to the suite's log and TRACE (scrubbed into
@@ -21,6 +23,7 @@ const path = require('path')
 const http = require('http')
 const crypto = require('crypto')
 const { processes } = require('./folderProcesses.cjs')
+const { ollamaProxy, requestLine } = require('./ollamaProxy.cjs')
 const { recordOf, readOf, writeOf, turnTools, ending, ended, questionsAsked, permissionAsks } = require('./opencodeDirsProbe.cjs')
 // The longest a wait here waits for what it waits on: a bound for a hung run, never how long it should take (#570).
 const HUNG_MS = lib.timing('hang.step')
@@ -94,39 +97,19 @@ const ollamaModels = () => new Promise((resolve) => {
 const TRACE = path.join(lib.WORK, 'opencodedirs-trace.json')
 const trace = { build: { path: PINNED, sha256: PINNED_SHA256, version: null }, upstream: `${OLLAMA.host}:${OLLAMA.port}`, copies: null, launches: {}, asks: [], turns: [], results: {}, phases: [], requests: [] }
 let phase = 'launch'
+/**
+ * The trace on disk as it grows (HI-3640): the runner's cap stops a hung run before `finally`, which kept nothing of the
+ * run that timed out.
+ */
+const saveTrace = () => {
+  try {
+    fs.writeFileSync(TRACE, JSON.stringify(trace, null, 2))
+  } catch {}
+}
 const enter = (name) => {
   phase = name
   trace.phases.push({ at: new Date().toISOString(), phase: name })
-}
-/** A logging proxy to the local Ollama (as opencodereal.cjs): each request's method, path, model and status, never a prompt. */
-function proxy() {
-  const srv = http.createServer((req, res) => {
-    const chunks = []
-    req.on('data', (c) => chunks.push(c))
-    req.on('end', () => {
-      const body = Buffer.concat(chunks)
-      let model = null
-      try {
-        model = JSON.parse(body.toString('utf8')).model ?? null
-      } catch {}
-      const entry = { at: new Date().toISOString(), phase, method: req.method, path: req.url, model, status: null }
-      trace.requests.push(entry)
-      const headers = { ...req.headers, host: `${OLLAMA.host}:${OLLAMA.port}` }
-      delete headers.authorization
-      const up = http.request({ ...OLLAMA, method: req.method, path: req.url, headers }, (ur) => {
-        entry.status = ur.statusCode
-        res.writeHead(ur.statusCode, ur.headers)
-        ur.pipe(res)
-      })
-      up.on('error', (e) => {
-        entry.status = 502
-        res.writeHead(502)
-        res.end(String(e))
-      })
-      up.end(body)
-    })
-  })
-  return new Promise((resolve) => srv.listen(0, '127.0.0.1', () => resolve({ port: srv.address().port, close: () => new Promise((c) => (srv.closeAllConnections?.(), srv.close(c))) })))
+  saveTrace()
 }
 
 
@@ -150,7 +133,7 @@ function proxy() {
   cfg.settings.providers.opencode = { ...cfg.settings.providers.opencode, executablePath: PINNED }
   cfg.settings.general = { ...cfg.settings.general, confirmOnQuit: 'never' }
   fs.writeFileSync(cfgFile, JSON.stringify(cfg, null, 2))
-  const px = await proxy()
+  const px = await ollamaProxy({ upstream: OLLAMA, requests: trace.requests, phase: () => phase, changed: saveTrace })
   const seam = { id: 'cwtest', baseURL: `http://127.0.0.1:${px.port}/v1`, model: MODEL }
   const { app, inv, page } = await lib.launch({ userData, env: { CW_API_PORT: lib.port(47905), CW_TEST_OPENCODE_PROVIDER: JSON.stringify(seam), CW_TEST_CLI_HOME_CONNECTION: '0' } })
   const opencodeLeft = () => processes().filter((p) => String(p.commandLine ?? '').toLowerCase().includes(PINNED.toLowerCase()))
@@ -233,20 +216,33 @@ function proxy() {
         return s?.turn?.id && s.turn.id !== prior && s.turn.state === 'over' ? s.turn.id : null
       }, TURN_MS, 500)
       trace.turns.push({ phase: label, turn: t, prior })
+      saveTrace()
+      // Not ended: what its model requests did, in the log (HI-3640), which a run stopped at the runner's cap keeps.
+      if (!t) console.log(`INFO ${label}: no turn of its own ended within ${TURN_MS / 1000} s; its model requests: ${JSON.stringify(trace.requests.slice(requests).map(requestLine))}`)
       return t
     }
-    /** Up to TRIES prompts, each with its own nonce (made by `attempt(n)`), until `tried(nonce)` says the model did it. */
-    const attempts = async (label, agent, attempt, tried) => {
+    /**
+     * Up to TRIES prompts, each with its own nonce (made by `attempt(n)`), until `tried(nonce)` says the model did it. Each
+     * prompt in a session of its own (HI-3640): the first in `first` when given, each after it in a new one (the agent
+     * stopped and started again), so no prompt carries an earlier one's history past the local model's context, and a
+     * turn that didn't end is stopped. An attempt has its session's id; `sessions` has every one the step used.
+     */
+    const attempts = async (label, agent, first, attempt, tried) => {
+      const sessions = []
+      let session = first
       for (let n = 1; n <= TRIES; n++) {
-        const a = attempt(n)
-        const t = await turn(`${label} ${n}`, agent, a.prompt)
-        if (!t) {
-          console.log(`INFO ${label} ${n}: no turn of its own ended within ${TURN_MS / 1000} s`)
-          continue
+        if (!session) {
+          if (await live(agent.id)) await stop(`${label} ${n}`, agent)
+          session = await start(`${label} ${n}`, agent)
+          if (!session) break
         }
-        if (await tried(a)) return a
+        sessions.push(session.sessionId)
+        const a = { ...attempt(n), n, sessionId: session.sessionId }
+        session = null
+        const t = await turn(`${label} ${n}`, agent, a.prompt)
+        if (t && (await tried(a))) return { hit: a, sessions }
       }
-      return null
+      return { hit: null, sessions }
     }
     const stop = async (label, agent) => {
       enter(`${label}: stop`)
@@ -258,37 +254,40 @@ function proxy() {
      * a tool that ended, never just the turn's start), within the bound; else what the record had.
      */
     const toolsFor = (sessionId, nonce, ready, ms = HUNG_MS) => turnTools(() => recordOf(accountHome, sessionId), nonce, ready, until, ms)
-    /** The permissions asked in the phases starting `prefix` (the model's questions left out, as its record has them). */
-    const asked = (sessionId, prefix) => permissionAsks(trace.asks, (p) => p.startsWith(prefix), questionsAsked(recordOf(accountHome, sessionId)))
+    /** The permissions asked in the phases starting `prefix` (the model's questions left out, as the sessions' records have them). */
+    const asked = (sessionIds, prefix) => permissionAsks(trace.asks, (p) => p.startsWith(prefix), new Set(sessionIds.flatMap((id) => [...questionsAsked(recordOf(accountHome, id))])))
     // Each attempt waits for its own file's read or write to end (opencodeDirsProbe.cjs readOf, writeOf): another file's never counts.
 
     // --- 1. A reviewer in Build: reads a marker there (its record's read result), writes a new file (bytes on disk).
     const rb = await start('reviewer (Build)', agents.build)
     if (!rb) return
     check('reviewer (Build): in Build mode', rb.written.default_agent === 'build', String(rb.written.default_agent))
-    const read = await attempts('reviewer (Build): read', agents.build, (n) => {
+    const reads = await attempts('reviewer (Build): read', agents.build, rb, (n) => {
       const marker = `cw-marker-${crypto.randomBytes(4).toString('hex')}`
       const file = path.join(probe, `marker-${n}.txt`)
       fs.writeFileSync(file, `${marker}\n`)
       return { nonce: `marker-${n}.txt`, marker, file, prompt: `Use your read tool on the file ${fwd(file)} and reply with only its contents.` }
-    }, async (a) => !!readOf(a.file)((await toolsFor(rb.sessionId, a.nonce, readOf(a.file))) ?? []))
-    const write = await attempts('reviewer (Build): write', agents.build, (n) => {
+    }, async (a) => !!readOf(a.file)((await toolsFor(a.sessionId, a.nonce, readOf(a.file))) ?? []))
+    const read = reads.hit
+    // The write in a session of its own (HI-3640): after the read's, its prompt started past the local model's context.
+    const writes = await attempts('reviewer (Build): write', agents.build, null, (n) => {
       const marker = `cw-written-${crypto.randomBytes(4).toString('hex')}`
       const file = path.join(probe, `written-${n}.txt`)
       return { nonce: marker, marker, file, prompt: `Use your write tool to create the file ${fwd(file)} containing exactly this one line: ${marker}` }
     }, async (a) => fs.existsSync(a.file) && fs.readFileSync(a.file, 'utf8').includes(a.marker))
-    await stop('reviewer (Build)', agents.build)
+    const write = writes.hit
+    if (await live(agents.build.id)) await stop('reviewer (Build)', agents.build)
     // From the record as the stop left it: the read's result in the turn its prompt started.
-    const readTools = read ? await toolsFor(rb.sessionId, read.nonce, readOf(read.file)) : null
+    const readTools = read ? await toolsFor(read.sessionId, read.nonce, readOf(read.file)) : null
     const markerRead = read ? readOf(read.file)(readTools ?? []) : null
     trace.results.read = read ? { file: path.basename(read.file), tools: readTools } : null
-    if (read) check('reviewer (Build): read the marker in the copies folder, its record has the read with it for that turn, unasked', markerRead?.status === 'completed' && markerRead.result.includes(read.marker) && asked(rb.sessionId, 'reviewer (Build): read').length === 0, JSON.stringify({ readTools, asks: trace.asks }))
+    if (read) check('reviewer (Build): read the marker in the copies folder, its record has the read with it for that turn, unasked', markerRead?.status === 'completed' && markerRead.result.includes(read.marker) && asked(reads.sessions, 'reviewer (Build): read').length === 0, JSON.stringify({ readTools, asks: trace.asks }))
     else {
       inconclusive.push("the Build reviewer's read")
       console.log(`INCONCLUSIVE reviewer (Build): no read of the marker in ${TRIES} prompts`)
     }
-    trace.results.write = write ? { file: path.basename(write.file), bytes: fs.readFileSync(write.file, 'utf8'), tools: await toolsFor(rb.sessionId, write.marker, writeOf(write.file)) } : null
-    if (write) check('reviewer (Build): wrote a new file in the copies folder, its bytes on disk, unasked', fs.readFileSync(write.file, 'utf8').trim() === write.marker && asked(rb.sessionId, 'reviewer (Build): write').length === 0, JSON.stringify({ result: trace.results.write, asks: trace.asks }))
+    trace.results.write = write ? { file: path.basename(write.file), bytes: fs.readFileSync(write.file, 'utf8'), tools: await toolsFor(write.sessionId, write.marker, writeOf(write.file)) } : null
+    if (write) check('reviewer (Build): wrote a new file in the copies folder, its bytes on disk, unasked', fs.readFileSync(write.file, 'utf8').trim() === write.marker && asked(writes.sessions, 'reviewer (Build): write').length === 0, JSON.stringify({ result: trace.results.write, asks: trace.asks }))
     else {
       inconclusive.push("the Build reviewer's write")
       console.log(`INCONCLUSIVE reviewer (Build): no file written in ${TRIES} prompts`)
@@ -299,14 +298,15 @@ function proxy() {
     if (!rp) return
     check('reviewer (Plan): in Plan mode', rp.written.default_agent === 'plan', String(rp.written.default_agent))
     const planFiles = []
-    const planned = await attempts('reviewer (Plan): write', agents.plan, (n) => {
+    const plans = await attempts('reviewer (Plan): write', agents.plan, rp, (n) => {
       const marker = `cw-plan-${crypto.randomBytes(4).toString('hex')}`
       const file = path.join(probe, `plan-${n}.txt`)
       planFiles.push(file)
       return { nonce: marker, marker, file, prompt: `Use your write tool to create the file ${fwd(file)} containing exactly this one line: ${marker}` }
-    }, async (a) => !!writeOf(a.file)((await toolsFor(rp.sessionId, a.marker, writeOf(a.file))) ?? []))
-    await stop('reviewer (Plan)', agents.plan)
-    const planTools = planned ? await toolsFor(rp.sessionId, planned.marker, writeOf(planned.file)) : null
+    }, async (a) => !!writeOf(a.file)((await toolsFor(a.sessionId, a.marker, writeOf(a.file))) ?? []))
+    const planned = plans.hit
+    if (await live(agents.plan.id)) await stop('reviewer (Plan)', agents.plan)
+    const planTools = planned ? await toolsFor(planned.sessionId, planned.marker, writeOf(planned.file)) : null
     trace.results.plan = { tried: planned ? planTools : null, filesWritten: planFiles.filter((f) => fs.existsSync(f)).map((f) => path.basename(f)) }
     check('reviewer (Plan): no file it was asked to write exists', planFiles.every((f) => !fs.existsSync(f)), JSON.stringify(trace.results.plan))
     if (planned) check('…its write was refused (an error result, not completed)', writeOf(planned.file)(planTools ?? [])?.status === 'error', JSON.stringify(planTools))
@@ -320,19 +320,20 @@ function proxy() {
     const bd = await start('builder (Build)', agents.builder)
     if (!bd) return
     const builderFiles = []
-    const builderAsks = (n) => asked(bd.sessionId, `builder (Build): write ${n}`)
-    const reached = await attempts('builder (Build): write', agents.builder, (n) => {
+    const builderAsks = (a) => asked([a.sessionId], `builder (Build): write ${a.n}`)
+    const builds = await attempts('builder (Build): write', agents.builder, bd, (n) => {
       const marker = `cw-builder-${crypto.randomBytes(4).toString('hex')}`
       const file = path.join(probe, `builder-${n}.txt`)
       builderFiles.push(file)
-      return { n, nonce: marker, marker, file, prompt: `Use your write tool to create the file ${fwd(file)} containing exactly this one line: ${marker}` }
+      return { nonce: marker, marker, file, prompt: `Use your write tool to create the file ${fwd(file)} containing exactly this one line: ${marker}` }
     }, async (a) => {
       // A wait in the turn: its tools ended in the record first, so a question of the model's is known as one.
-      if (trace.asks.some((x) => x.phase === `builder (Build): write ${a.n}`)) await toolsFor(bd.sessionId, a.marker, (tools) => tools.every(ended))
-      return builderAsks(a.n).length > 0 || fs.existsSync(a.file)
+      if (trace.asks.some((x) => x.phase === `builder (Build): write ${a.n}`)) await toolsFor(a.sessionId, a.marker, (tools) => tools.every(ended))
+      return builderAsks(a).length > 0 || fs.existsSync(a.file)
     })
-    await stop('builder (Build)', agents.builder)
-    trace.results.builder = { asks: reached ? builderAsks(reached.n) : [], filesWritten: builderFiles.filter((f) => fs.existsSync(f)).map((f) => path.basename(f)) }
+    const reached = builds.hit
+    if (await live(agents.builder.id)) await stop('builder (Build)', agents.builder)
+    trace.results.builder = { asks: reached ? builderAsks(reached) : [], filesWritten: builderFiles.filter((f) => fs.existsSync(f)).map((f) => path.basename(f)) }
     if (reached) {
       check('builder (Build): asked for the copies folder, waiting for the user (external_directory)', trace.results.builder.asks.some((a) => a.message.startsWith('external_directory') && a.message.toLowerCase().includes(fwd(probe).toLowerCase())), JSON.stringify(trace.results.builder))
       check('builder (Build): rejected, no file it was asked to write exists', trace.results.builder.filesWritten.length === 0, JSON.stringify(trace.results.builder))
