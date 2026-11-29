@@ -26,8 +26,8 @@
  * report notes it), and --only profile-move or edges then refuses.
  *
  * --repo (or CW_REPO; default this checkout) is where --previous is looked for: the newest Combwork-Setup-*.exe (or 1.0's installer) in
- * <repo>\dist other than --installer, so pass the main checkout from a worktree. Both installers must sit under one
- * folder (not a drive root), which is mapped read-only at C:\build. This checkout's tests folder (the scripts in
+ * <repo>\dist other than --installer, so pass the main checkout from a worktree. The installers a run uses (--short's too, for edges, HI-3634) must sit
+ * under one folder (not a drive root), their common folder, which is mapped read-only at C:\build. This checkout's tests folder (the scripts in
  * tests\sandbox\inside and the e2e fake CLIs) and its playwright-core are mapped read-only too; Node is this one's folder.
  * --server (or WSB_SERVER) is the server's server.js; by default the copy Combwork installed from the MCP catalogue in the
  * workspace holding <repo>'s main checkout (<workspace>\.combwork\mcp\windows-sandbox; from a worktree, the workspace
@@ -209,7 +209,7 @@ function plan(argv) {
   const ran = only ? [only] : ['fresh', 'upgrade', 'clean', 'profile-move', ...(previousRc ? ['upgrade-rc'] : [])]
   let previous = opt('--previous') && path.resolve(opt('--previous'))
   const overOld = ran.includes('upgrade') || ran.includes('manual') || ran.includes('edges') || ran.includes('profile-move')
-  if (ran.includes('edges') && (!short || !fs.existsSync(short))) throw new Error('--only edges needs --short <an installer built with CW_TEST_SHORT_LEGACY_WAIT=1>, beside --installer')
+  if (ran.includes('edges') && (!short || !fs.existsSync(short))) throw new Error('--only edges needs --short <an installer built with CW_TEST_SHORT_LEGACY_WAIT=1> (on the same drive as --installer: their common folder is mapped)')
   if (!previous && overOld) {
     const dist = path.join(repo, 'dist')
     const cands = fs.existsSync(dist) ? fs.readdirSync(dist).filter(f => versionOf(f)).map(f => path.join(dist, f)).filter(f => f.toLowerCase() !== installer.toLowerCase()) : []
@@ -230,7 +230,10 @@ function plan(argv) {
   const fromRc = ran.includes('upgrade-rc')
   // Scenario 10's era, from the release candidate's version as scenario 4's is from --previous's (HI-2834).
   const rcEra = fromRc ? previousEra(versionOf(previousRc)) : null
-  const root = buildRoot(installer, upgrade ? previous : null, fromRc ? previousRc : null)
+  // The short-wait installer is mapped too (HI-3634): from another folder, outside the others' root, its guest path was
+  // C:\build\..\… and edges.ps1 stopped at case 8.2.
+  const edgesShort = ran.includes('edges') ? short : null
+  const root = buildRoot(installer, upgrade ? previous : null, fromRc ? previousRc : null, edgesShort)
   const buildInfo = (() => { try { return JSON.parse(fs.readFileSync(path.join(path.dirname(installer), 'build-info.json'), 'utf8')) } catch { return null } })()
   const sha = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex')
   const guest = f => 'C:\\build\\' + path.relative(root, f)
@@ -252,7 +255,7 @@ function plan(argv) {
     previousRc: fromRc ? previousRc : null,
     guestPreviousRc: fromRc ? guest(previousRc) : null,
     previousRcEra: rcEra,
-    guestShort: short ? guest(short) : null,
+    guestShort: edgesShort ? guest(edgesShort) : null,
     report: path.resolve(opt('--report', path.join(process.env.LOCALAPPDATA, 'combwork-test', 'sandbox-reports', stamp))),
     waitMin: Number(opt('--wait-min', 0)),
     sacOff: sac === 'off',
