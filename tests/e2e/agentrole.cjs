@@ -223,6 +223,11 @@ const until = (fn, ms) => lib.until(fn, ms, 200)
     // HI-3361: a card given as `card` to a tool that names it `number` is taken as meant, at the bridge's tools/call.
     const aliased = tool('cw_read_task', { card: 'AL-1' }, 'agent')
     check("cw_read_task given `card` (the intents' name) for its `number` reads the card", !aliased.isError && aliased.text.includes('AL-1'), aliased.text.slice(0, 200))
+    // HI-3633: the Assistant's five-read batch (HI-3630), each read given `task` for `number` before the schema was loaded.
+    const takesTask = [...agentTools, ...assistantTools].filter((t) => Object.prototype.hasOwnProperty.call(t.inputSchema?.properties ?? {}, 'task')).map((t) => t.name)
+    check('no Combwork tool takes `task` itself (the alias would never apply to it)', takesTask.length === 0, takesTask.join(','))
+    const batch = [1, 2, 3, 4, 5].map(() => tool('cw_read_task', { task: 'AL-1' }, 'assistant'))
+    check('cw_read_task given `task` (the task board\'s name) for its `number` reads the card, each of a batch of five', batch.every((r) => !r.isError && r.text.includes('AL-1')), batch.map((r) => r.text.slice(0, 120)).join(' | '))
     const guessed = tool('cw_read_task', { key: 'AL-1' }, 'agent')
     check('a call with a guessed argument is refused as before, and told what the tool takes, naming no value', guessed.isError && /is not a card number/.test(guessed.text) && /cw_read_task takes number \(required\).*; missing: number; not: key\./.test(guessed.text) && !guessed.text.includes('AL-1'), guessed.text)
     const noProject = tool('cw_project_status', {})

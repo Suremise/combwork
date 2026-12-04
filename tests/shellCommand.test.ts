@@ -7,6 +7,7 @@ import { join } from 'path'
 import { createRequire } from 'module'
 import { describe, expect, it, vi } from 'vitest'
 import { tempDir } from './tempDir'
+import { stripTerminalControls } from '../src/shared/terminalText'
 
 const req = createRequire(import.meta.url)
 const { stopProcessesIn } = req('./e2e/folderProcesses.cjs') as { stopProcessesIn: (folder: string, since?: number) => number }
@@ -33,7 +34,7 @@ describe.runIf(process.platform === 'win32')('a worktree setup command with a qu
   const script = join(spaced, 'setup.js')
   writeFileSync(script, "console.log('SETUP-ARGS ' + JSON.stringify(process.argv.slice(2)))\n")
   const env = baseEnv()
-  const plain = (s: string): string => s.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '').replace(/\x1b\][^\x07]*\x07/g, '').replace(/\s+/g, ' ')
+  const plain = (s: string): string => stripTerminalControls(s, '').replace(/\s+/g, ' ')
 
   async function run(name: string, gated: boolean): Promise<{ code: number; output: string }> {
     const { spawnPty } = await import('../src/main/ptyHost')

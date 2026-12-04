@@ -24,6 +24,11 @@ describe('ScreenRecognition', () => {
     expect(r.output(PROMPT)).toBe(true)
   })
 
+  it('recognises a prompt drawn between an ST-ended state OSC and a BEL-ended title in one chunk (HI-3638)', () => {
+    const r = new ScreenRecognition(copilot)
+    expect(r.output(`\x1b]7501;state=idle:app=copilot\x1b\\${PROMPT}\x1b]0;demo · Copilot\x07`)).toBe(true)
+  })
+
   it('never recognises a prompt the CLI changed', () => {
     const r = new ScreenRecognition(copilot)
     expect(r.output('~/demo  · /help for commands ·')).toBe(false)

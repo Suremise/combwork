@@ -377,6 +377,31 @@ test('from a 1.1+ previous: the profile move (1.0\'s) is left out with a note, -
   assert.strictEqual(plan([...base, '--previous', path.join(dist, `${OLD_SETUP}-1.0.0.exe`), '--only', 'upgrade']).git, null)
 })
 
+// HI-3634: a short-wait installer from another folder is mapped with the others, never C:\build\..\…
+test('edges: the --short installer from another folder is under the mapped root, its guest path inside C:\\build', () => {
+  const s = scratch('edges-short')
+  const repo = path.join(s.dir, 'builds', 'app')
+  const dist = path.join(repo, 'dist')
+  const elsewhere = path.join(s.dir, 'short-build')
+  fs.mkdirSync(dist, { recursive: true })
+  fs.mkdirSync(elsewhere, { recursive: true })
+  const previous = path.join(dist, `${OLD_SETUP}-1.0.0.exe`)
+  const installer = path.join(dist, 'Combwork-Setup-1.8.0-rc.1.exe')
+  const short = path.join(elsewhere, 'Combwork-Setup-1.8.0-rc.1.exe')
+  for (const f of [previous, installer, short]) fs.writeFileSync(f, 'MZ')
+  const p = plan(['--only', 'edges', '--installer', installer, '--previous', previous, '--short', short, '--repo', repo, '--server', FAKE_SERVER])
+  assert.strictEqual(p.root, s.dir)
+  assert.strictEqual(p.guestShort, 'C:\\build\\short-build\\Combwork-Setup-1.8.0-rc.1.exe')
+  assert.strictEqual(p.guestInstaller, 'C:\\build\\builds\\app\\dist\\Combwork-Setup-1.8.0-rc.1.exe')
+  assert.ok(!p.guestShort.includes('..'))
+  // Beside --installer, as before: the root stays dist.
+  const beside = path.join(dist, 'short.exe')
+  fs.writeFileSync(beside, 'MZ')
+  assert.strictEqual(plan(['--only', 'edges', '--installer', installer, '--previous', previous, '--short', beside, '--repo', repo, '--server', FAKE_SERVER]).root, dist)
+  // --short given but edges not run: it doesn't widen the root.
+  assert.strictEqual(plan(['--only', 'upgrade', '--installer', installer, '--previous', previous, '--short', short, '--repo', repo, '--server', FAKE_SERVER]).guestShort, null)
+})
+
 test('the run from a 1.1+ previous: Combwork.exe started before the upgrade, the era passed to the driver, Git in its Sandbox, scenario 11 noted not run', () => {
   const run = runChecks('run-from-11', [], [], {}, {}, 'Combwork-Setup-1.1.0.exe')
   const { r, json, md, guests, starts, log } = run

@@ -9,6 +9,7 @@ import { createRequire } from 'module'
 import * as pty from '@lydell/node-pty'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { commandLineOf, launchGate, type GateWord } from '../src/main/launchGate'
+import { stripTerminalControls } from '../src/shared/terminalText'
 import { tempDir } from './tempDir'
 import { timing } from './timing.cjs'
 import { waitOptions } from './waits'
@@ -41,7 +42,7 @@ const alive = (pid: number): boolean => {
 // The CLI the gate starts here is Node, named as Windows has it spelled in the path it was started by: node.exe, or
 // node.EXE when Vitest was started through that spelling (#998).
 const program = basename(process.execPath)
-const plain = (s: string): string => s.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '').replace(/\x1b\][^\x07]*\x07/g, '')
+const plain = (s: string): string => stripTerminalControls(s, '')
 
 describe.runIf(process.platform === 'win32')('a launch held at its gate', () => {
   const dir = tempDir('cw-gate-')

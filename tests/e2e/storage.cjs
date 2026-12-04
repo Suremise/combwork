@@ -106,10 +106,10 @@ const write = (file, text) => {
   const inv = (ch, ...a) => page.evaluate(([c, x]) => window.combwork.invoke(c, ...x), [ch, a])
   await lib.openWorkspace(inv, page, ws)
   // The open's background work ended first (its "after opening" line): its pass adopting agents' 0.9 worktrees as slots
-  // (#1441) among it. Tree's worktree, made while that pass ran, was adopted as slot "tree" instead of staying Tree's
+  // (#1441) among it, the chain's first part since the 1.0 upgrade's adoption before it went (HI-3619, HI-3631). Tree's worktree, made while that pass ran, was adopted as slot "tree" instead of staying Tree's
   // worktree as this suite counts it (HI-2209). Bounded as a hung run, never how long it takes: it includes the bundled skills.
   const logFile = path.join(userData, 'logs', 'combwork.log')
-  const opened = await until(() => (fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8') : '').match(/after opening ⁨?storage-ws⁩?: .*adoption, slots/)?.[0], lib.timing('hang.step'))
+  const opened = await until(() => (fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8') : '').match(/after opening ⁨?storage-ws⁩?: (?:.*, )?slots, repairs/)?.[0], lib.timing('hang.step'))
   check("the open's background work has ended, its worktree adoption with it", !!opened)
   check("HI-3144: the open's sweep removed a removed agent's launch folder", !!(await until(() => !fs.existsSync(path.join(dataDir, 'launch-a-e2egone')), HUNG_MS)))
 
