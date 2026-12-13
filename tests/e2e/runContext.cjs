@@ -75,6 +75,8 @@ const ALLOW = [
 const PASS_ENV = {
   CW_TEST_CODEX_HOME: 'another Codex test home (CODEX_HOME above)',
   CW_TEST_CLAUDE_HOME: 'another Claude Code test home (CLAUDE_TEST_HOME above)',
+  CW_TEST_OPENCODE_UPSTREAM: "the real OpenCode suites' local server, 127.0.0.1:<port>, instead of Ollama (HI-3660, ollamaProxy.cjs)",
+  CW_TEST_OPENCODE_MODEL: "the real OpenCode suites' model on it (HI-3660; Ollama's qwen3:8b when neither is set)",
   CW_TEST_QUIET: '0 shows the test copies of Combwork (taking focus, notifying), to watch a run',
   CW_TEST_PROGRESS_TIMINGS: "where the Progress panel's suite timings are kept (tests/progressReport.mts)",
   CW_TEST_TIMING: 'a JSON file of test timings merged over tests/timing.json by name (HI-3378: to tighten or loosen a wait in one place)',

@@ -1,6 +1,7 @@
 // The real OpenCode (the pinned 2.2.6) and folders outside its own (HI-2772, #1439), through Combwork's production launch,
 // under HI-2758's option A as opencodereal.cjs: no account, key, sign-in or cloud call; model turns only to the PC's
-// local Ollama qwen3:8b through a logging proxy here; the project's own OpenCode config kept out (the default). Combwork's
+// local Ollama qwen3:8b (or the local server the run names, HI-3660) through a logging proxy here; the project's own
+// OpenCode config kept out (the default). Combwork's
 // launch config asks external_directory for every folder outside the agent's own and allows a reviewer's review copies
 // (HI-2775: 2.2.6's default rules, `* * allow` first, would let any agent reach any folder). Three agents, each in its own
 // fresh session: a reviewer in Build reads a marker file in the copies folder (proved by its session record's read result
@@ -20,10 +21,9 @@ const lib = require('./lib.cjs')
 const fs = require('fs')
 const os = require('os')
 const path = require('path')
-const http = require('http')
 const crypto = require('crypto')
 const { processes } = require('./folderProcesses.cjs')
-const { ollamaProxy, requestLine } = require('./ollamaProxy.cjs')
+const { ollamaProxy, requestLine, upstreamChoice, upstreamModels } = require('./ollamaProxy.cjs')
 const { recordOf, readOf, writeOf, turnTools, ending, ended, questionsAsked, permissionAsks } = require('./opencodeDirsProbe.cjs')
 // The longest a wait here waits for what it waits on: a bound for a hung run, never how long it should take (#570).
 const HUNG_MS = lib.timing('hang.step')
@@ -33,8 +33,9 @@ const TRIES = 3
 
 const PINNED = path.join(process.env.LOCALAPPDATA || '', 'combwork-test', 'opencode-2.2.6', 'opencode.exe')
 const PINNED_SHA256 = '98cb0aa854c7c015cf6febafa7afb872c359bfe5a823a526f3b4fd347a9e9677'
-const OLLAMA = { host: '127.0.0.1', port: 11434 }
-const MODEL = 'qwen3:8b'
+// The local server and model the turns go to: Ollama's qwen3:8b unless the run names another (HI-3660, ollamaProxy.cjs).
+const UPSTREAM = upstreamChoice()
+const MODEL = UPSTREAM.model
 const userData = path.join(lib.WORK, 'opencodedirs-profile')
 const ws = path.join(lib.WORK, 'opencodedirs-ws')
 const alpha = path.join(ws, 'alpha')
@@ -78,24 +79,9 @@ const portOpen = (port) => new Promise((resolve) => {
   s.on('connect', () => (s.destroy(), resolve(true)))
   s.on('error', () => resolve(false))
 })
-const ollamaModels = () => new Promise((resolve) => {
-  const req = http.get({ ...OLLAMA, path: '/api/tags', timeout: lib.timing('hang.ui') }, (res) => {
-    let b = ''
-    res.on('data', (d) => (b += d))
-    res.on('end', () => {
-      try {
-        resolve(JSON.parse(b).models.map((m) => m.name))
-      } catch {
-        resolve(null)
-      }
-    })
-  })
-  req.on('error', () => resolve(null))
-  req.on('timeout', () => (req.destroy(), resolve(null)))
-})
 
 const TRACE = path.join(lib.WORK, 'opencodedirs-trace.json')
-const trace = { build: { path: PINNED, sha256: PINNED_SHA256, version: null }, upstream: `${OLLAMA.host}:${OLLAMA.port}`, copies: null, launches: {}, asks: [], turns: [], results: {}, phases: [], requests: [] }
+const trace = { build: { path: PINNED, sha256: PINNED_SHA256, version: null }, upstream: `${UPSTREAM.host}:${UPSTREAM.port}`, model: MODEL, copies: null, launches: {}, asks: [], turns: [], results: {}, phases: [], requests: [] }
 let phase = 'launch'
 /**
  * The trace on disk as it grows (HI-3640): the runner's cap stops a hung run before `finally`, which kept nothing of the
@@ -114,15 +100,23 @@ const enter = (name) => {
 
 
 ;(async () => {
+  if (UPSTREAM.error) {
+    console.log(`FAIL ${UPSTREAM.error} (tests/e2e/README.md, The real OpenCode)`)
+    process.exit(1)
+  }
   if (!fs.existsSync(PINNED) || crypto.createHash('sha256').update(fs.readFileSync(PINNED)).digest('hex') !== PINNED_SHA256) {
     console.log(`SKIP environment: the pinned OpenCode 2.2.6 isn't at ${PINNED}, or isn't the release's build (tests/e2e/README.md)`)
     process.exit(0)
   }
-  const models = await ollamaModels()
+  const offered = await upstreamModels(UPSTREAM, lib.timing('hang.ui'))
+  const models = offered?.models ?? null
   if (!models?.includes(MODEL)) {
-    console.log(`SKIP environment: no local Ollama with ${MODEL} at ${OLLAMA.host}:${OLLAMA.port} (${models ? models.join(', ') || 'no models' : 'not answering'}): the user pulls it by hand`)
+    console.log(`SKIP environment: no local ${UPSTREAM.label} (${models ? models.join(', ') || 'no models' : 'not answering'}): the user ${UPSTREAM.ollama ? 'pulls it' : 'starts it'} by hand`)
     process.exit(0)
   }
+  // The record names what OpenCode was tested against (HI-3660); a server's efforts are those it says it takes.
+  const efforts = UPSTREAM.ollama ? null : offered.efforts
+  console.log(`INFO model turns go to ${UPSTREAM.label}${efforts ? `, which takes reasoning_effort ${efforts.join(', ')}: another is forwarded as ${efforts[0]}` : ''}`)
   const before = snapshot()
   const serviceBefore = await portOpen(28894)
   for (const d of [userData, ws, `${ws}.worktrees`]) fs.rmSync(d, { recursive: true, force: true })
@@ -133,7 +127,7 @@ const enter = (name) => {
   cfg.settings.providers.opencode = { ...cfg.settings.providers.opencode, executablePath: PINNED }
   cfg.settings.general = { ...cfg.settings.general, confirmOnQuit: 'never' }
   fs.writeFileSync(cfgFile, JSON.stringify(cfg, null, 2))
-  const px = await ollamaProxy({ upstream: OLLAMA, requests: trace.requests, phase: () => phase, changed: saveTrace })
+  const px = await ollamaProxy({ upstream: UPSTREAM, efforts, requests: trace.requests, phase: () => phase, changed: saveTrace })
   const seam = { id: 'cwtest', baseURL: `http://127.0.0.1:${px.port}/v1`, model: MODEL }
   const { app, inv, page } = await lib.launch({ userData, env: { CW_API_PORT: lib.port(47905), CW_TEST_OPENCODE_PROVIDER: JSON.stringify(seam), CW_TEST_CLI_HOME_CONNECTION: '0' } })
   const opencodeLeft = () => processes().filter((p) => String(p.commandLine ?? '').toLowerCase().includes(PINNED.toLowerCase()))

@@ -1,12 +1,12 @@
 // The real OpenCode (the pinned 2.2.6) through Combwork (HI-2763), under HI-2758's option A: no account, key, sign-in
-// or cloud call; model turns only to the PC's local Ollama qwen3:8b, through a logging proxy here, so every request the
+// or cloud call; model turns only to the PC's local Ollama qwen3:8b (or the local server the run names, HI-3660), through a logging proxy here, so every request the
 // model got is on record. The pinned build (opencode-windows-x64.zip of v2.2.6, its opencode.exe's SHA-256 checked) as
 // Combwork selects it, run in this test copy's own profile (its account's roots and launch config in the test data; the
 // user's OpenCode folders are listed before and after). A test seam restricts what the launch config allows
 // (CW_TEST_OPENCODE_PROVIDER, the Assistant's and HR1's choice on HI-2763: every provider denied but the named local
 // one, the rest of the launch recipe as in production), and the suite checks that the written config holds it before it
 // types anything: else it stops there. One agent, one launch: the TUI drawn in its pane, one prompt ("Reply with just:
-// OK") answered there, its requests all to the proxy for qwen3:8b; stopped, no opencode of this test left and the
+// OK") answered there, its requests all to the proxy for that model; stopped, no opencode of this test left and the
 // machine-wide service's port as it was; started again, the same session resumed with its history. Its connection's
 // effort (HI-2767) is the model's variant: low for the typed prompt (its requests carry reasoning_effort low, and the
 // session's model has variant low), high on the resume (set on the session with no model request).
@@ -14,10 +14,9 @@ const lib = require('./lib.cjs')
 const fs = require('fs')
 const os = require('os')
 const path = require('path')
-const http = require('http')
 const crypto = require('crypto')
 const { processes } = require('./folderProcesses.cjs')
-const { ollamaProxy, requestLine } = require('./ollamaProxy.cjs')
+const { ollamaProxy, requestLine, upstreamChoice, upstreamModels, literal } = require('./ollamaProxy.cjs')
 // The longest a wait here waits for what it waits on: a bound for a hung run, never how long it should take (#570).
 const HUNG_MS = lib.timing('hang.step')
 // A real model turn on a local model: bounded, never how long it should take.
@@ -25,8 +24,9 @@ const TURN_MS = lib.timing('turn.realMs')
 
 const PINNED = path.join(process.env.LOCALAPPDATA || '', 'combwork-test', 'opencode-2.2.6', 'opencode.exe')
 const PINNED_SHA256 = '98cb0aa854c7c015cf6febafa7afb872c359bfe5a823a526f3b4fd347a9e9677'
-const OLLAMA = { host: '127.0.0.1', port: 11434 }
-const MODEL = 'qwen3:8b'
+// The local server and model the turns go to: Ollama's qwen3:8b unless the run names another (HI-3660, ollamaProxy.cjs).
+const UPSTREAM = upstreamChoice()
+const MODEL = UPSTREAM.model
 const userData = path.join(lib.WORK, 'opencodereal-profile')
 const ws = path.join(lib.WORK, 'opencodereal-ws')
 const alpha = path.join(ws, 'alpha')
@@ -72,27 +72,11 @@ const portOpen = (port) => new Promise((resolve) => {
   s.on('connect', () => (s.destroy(), resolve(true)))
   s.on('error', () => resolve(false))
 })
-/** The local Ollama's models, or null when it doesn't answer. */
-const ollamaModels = () => new Promise((resolve) => {
-  const req = http.get({ ...OLLAMA, path: '/api/tags', timeout: lib.timing('hang.ui') }, (res) => {
-    let b = ''
-    res.on('data', (d) => (b += d))
-    res.on('end', () => {
-      try {
-        resolve(JSON.parse(b).models.map((m) => m.name))
-      } catch {
-        resolve(null)
-      }
-    })
-  })
-  req.on('error', () => resolve(null))
-  req.on('timeout', () => (req.destroy(), resolve(null)))
-})
 // The run's evidence (HR1 on HI-2763 round 1): the lifecycle's phases, the restriction the launch config held, and each
 // request the model got (sanitized: its method, path, model, the upstream it went to and its answer's status, never a
 // prompt or a header). Written to the suite's log at the end, and to TRACE (kept with --keep-files).
 const TRACE = path.join(lib.WORK, 'opencodereal-trace.json')
-const trace = { build: { path: PINNED, sha256: PINNED_SHA256 }, upstream: `${OLLAMA.host}:${OLLAMA.port}`, restriction: null, phases: [], requests: [] }
+const trace = { build: { path: PINNED, sha256: PINNED_SHA256 }, upstream: `${UPSTREAM.host}:${UPSTREAM.port}`, model: MODEL, restriction: null, phases: [], requests: [] }
 let phase = 'launch'
 /** The trace on disk as it grows (HI-3641, as opencodereal-dirs.cjs): a run stopped at the runner's cap keeps it. */
 const saveTrace = () => {
@@ -108,16 +92,24 @@ const enter = (name) => {
 
 
 ;(async () => {
+  if (UPSTREAM.error) {
+    console.log(`FAIL ${UPSTREAM.error} (tests/e2e/README.md, The real OpenCode)`)
+    process.exit(1)
+  }
   // --- What it needs: the pinned build, and the local Ollama with its model.
   if (!fs.existsSync(PINNED) || crypto.createHash('sha256').update(fs.readFileSync(PINNED)).digest('hex') !== PINNED_SHA256) {
     console.log(`SKIP environment: the pinned OpenCode 2.2.6 isn't at ${PINNED}, or isn't the release's build (tests/e2e/README.md)`)
     process.exit(0)
   }
-  const models = await ollamaModels()
+  const offered = await upstreamModels(UPSTREAM, lib.timing('hang.ui'))
+  const models = offered?.models ?? null
   if (!models?.includes(MODEL)) {
-    console.log(`SKIP environment: no local Ollama with ${MODEL} at ${OLLAMA.host}:${OLLAMA.port} (${models ? models.join(', ') || 'no models' : 'not answering'}): the user pulls it by hand`)
+    console.log(`SKIP environment: no local ${UPSTREAM.label} (${models ? models.join(', ') || 'no models' : 'not answering'}): the user ${UPSTREAM.ollama ? 'pulls it' : 'starts it'} by hand`)
     process.exit(0)
   }
+  // The record names what OpenCode was tested against (HI-3660); a server's efforts are those it says it takes.
+  const efforts = UPSTREAM.ollama ? null : offered.efforts
+  console.log(`INFO model turns go to ${UPSTREAM.label}${efforts ? `, which takes reasoning_effort ${efforts.join(', ')}: another is forwarded as ${efforts[0]}` : ''}`)
   const before = snapshot()
   const serviceBefore = await portOpen(28894)
   for (const d of [userData, ws]) fs.rmSync(d, { recursive: true, force: true })
@@ -129,7 +121,7 @@ const enter = (name) => {
   cfg.settings.general = { ...cfg.settings.general, confirmOnQuit: 'never' }
   fs.writeFileSync(cfgFile, JSON.stringify(cfg, null, 2))
   // The proxy caps each request's output (ollamaProxy.cjs OUTPUT_CAP, HI-3641) and keeps its effort for HI-2767's check.
-  const px = { seen: trace.requests, ...(await ollamaProxy({ upstream: OLLAMA, requests: trace.requests, phase: () => phase, extra: (j) => ({ reasoning_effort: j.reasoning_effort ?? null, upstream: trace.upstream }), changed: saveTrace })) }
+  const px = { seen: trace.requests, ...(await ollamaProxy({ upstream: UPSTREAM, efforts, requests: trace.requests, phase: () => phase, extra: (j) => ({ reasoning_effort: j.reasoning_effort ?? null, upstream: trace.upstream }), changed: saveTrace })) }
   const seam = { id: 'cwtest', baseURL: `http://127.0.0.1:${px.port}/v1`, model: MODEL }
   const { app, inv, page } = await lib.launch({ userData, env: { CW_API_PORT: lib.port(47905), CW_TEST_OPENCODE_PROVIDER: JSON.stringify(seam), CW_TEST_CLI_HOME_CONNECTION: '0' } })
   // This test's opencode processes: the pinned build's (no other suite or agent runs it).
@@ -192,7 +184,7 @@ const enter = (name) => {
     const key = lib.ptyKey(alpha, agent.id)
     const screen = async () => lib.plainText((await inv('pty:buffer', key).catch(() => '')) ?? '')
     // 2.2.6's screen: its footer (`ctrl+p commands`, as R0's tui/session-absent-server.json) and the agent's model by name.
-    check("its TUI is drawn in the pane, on the test provider's model", !!(await until(async () => (/ctrl\+p commands/.test(await screen()) && /qwen3:8b Combwork test/.test(await screen()) ? true : null), HUNG_MS)), (await screen()).slice(-400))
+    check("its TUI is drawn in the pane, on the test provider's model", !!(await until(async () => (/ctrl\+p commands/.test(await screen()) && new RegExp(`${literal(MODEL)} Combwork test`).test(await screen()) ? true : null), HUNG_MS)), (await screen()).slice(-400))
     check('…and the machine-wide service never started', (await portOpen(28894)) === serviceBefore)
 
     // --- One prompt, answered in the pane; every request to the proxy, for the local model.
