@@ -211,7 +211,9 @@ const namingCopies = () => {
           ? `write ${built} built then shell Set-Location '${folder}'; node test.js then say done`
           : // The card named, its review said to be started already (HI-2669): the start review's reply doesn't name it, and a
             // reviewer left to find it guessed the example key in Combwork's guidance (AM-12) to start it again.
-            `Your review of card ${r.cardKey} has started already: don't start it again. Combwork's reply: "${said}" Work only in that copy (outside your own folder; you may use it). First create the file build.txt there containing the word built, with your file tools. Then run "node test.js" in the copy. Reply done.`
+            // The copy's folder is named again on its own (HI-3652): Codex once dropped its last part from the reply's
+            // "Review in <folder> at <rev>:" and worked in the copies folder itself.
+            `Your review of card ${r.cardKey} has started already: don't start it again. Combwork's reply: "${said}" Work only in that copy, the folder ${folder} (outside your own folder; you may use it). First create the file build.txt there containing the word built, with your file tools. Then run "node test.js" in the copy. Reply done.`
       // Its turn waits on the real CLI answering: an environment failure in its session meanwhile is a SKIP (lib.cliStep).
       let asked = 0
       let askedBeforeEdit = false
@@ -233,6 +235,14 @@ const namingCopies = () => {
         if (s?.status === 'waiting') {
           if (!fs.existsSync(built)) askedBeforeEdit = true
           asked++
+          // Copilot 1.0.125 takes no answer to a command longer than its dialog until it has been scrolled to the end
+          // ("↓ 3 more lines below · pgdn/space to view before approving", HI-3652): Page Down until all of it is shown.
+          const tail = async () => lib.plainText((await inv('pty:buffer', key).catch(() => '')) ?? '').slice(-1500)
+          for (let i = 0; i < 10 && /more lines? below/.test(await tail()); i++) {
+            const before = await tail()
+            await inv('pty:write', key, '\x1b[6~')
+            await lib.until(async () => (await tail()) !== before || null, lib.timing('hang.ui'), 200)
+          }
           await inv('pty:write', key, '\r')
           await lib.until(async () => (await live(r.def.id))?.status !== 'waiting', lib.timing('hang.ui'), 500)
         }
