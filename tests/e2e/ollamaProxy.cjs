@@ -124,13 +124,13 @@ function ollamaProxy({ upstream, requests, phase, extra = () => ({}), changed = 
       const up = http.request({ ...upstream, method: req.method, path: req.url, headers }, (ur) => {
         entry.status = ur.statusCode
         res.writeHead(ur.statusCode, ur.headers)
-        // The stream's tail only, for its finish_reason and usage: never the text.
+        // The stream's tail only, for its finish_reason and usage: never the text. JSON spaced or not (Basalt's is, HI-3660).
         let tail = ''
         ur.on('data', (d) => {
           tail = (tail + d.toString('utf8')).slice(-8192)
-          const f = [...tail.matchAll(/"finish_reason":"(\w+)"/g)].pop()
+          const f = [...tail.matchAll(/"finish_reason":\s*"(\w+)"/g)].pop()
           if (f) entry.finish = f[1]
-          const u = [...tail.matchAll(/"completion_tokens":(\d+)/g)].pop()
+          const u = [...tail.matchAll(/"completion_tokens":\s*(\d+)/g)].pop()
           if (u) entry.outTokens = Number(u[1])
         })
         ur.on('end', () => done('complete'))

@@ -60,7 +60,8 @@ async function fakeServer() {
       res.setHeader('content-type', 'application/json')
       if (req.url === '/v1/models') return res.end(JSON.stringify({ data: [{ id: 'gemma4-12b', reasoning: { supported_efforts: ['none'] } }, { id: 'other' }] }))
       got.push(JSON.parse(b))
-      res.end(JSON.stringify({ choices: [{ finish_reason: 'stop' }], usage: { completion_tokens: 2 } }))
+      // Spaced, as Basalt writes it: the proxy's log still reads its end.
+      res.end(JSON.stringify({ choices: [{ finish_reason: 'stop' }], usage: { completion_tokens: 2 } }, null, 1))
     })
   })
   await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r))
@@ -92,6 +93,7 @@ describe('the proxy to another local server (HI-3660)', () => {
       expect(await post(proxy.port, { model: 'gemma4-12b', messages: [] })).toBe(200)
       expect(up.got.map((b) => [b.reasoning_effort, b.max_tokens])).toEqual([['none', 100], ['none', px.OUTPUT_CAP]])
       expect(requests.map((r) => [r.reasoning_effort, r.effortSent, r.effortForwarded])).toEqual([['low', 'low', 'none'], [null, null, 'none']])
+      expect(requests.map((r) => [r.finish, r.outTokens, r.cappedTo])).toEqual([['stop', 2, null], ['stop', 2, px.OUTPUT_CAP]])
     } finally {
       await proxy.close()
       await up.close()
