@@ -354,7 +354,7 @@ export function buildActivityView(input: ActivityInput, agentId: string, opts: {
   for (const s of input.sessions) if (s.sub?.parentId) subs.set(s.sub.parentId, [...(subs.get(s.sub.parentId) ?? []), s])
 
   const part = (a: ActivityAgent, role: ActivityPart['role']): ActivityPart => {
-    const base: ActivityPart = { agentId: a.id, name: a.name, role, state: stateOf(a), line: a.live?.text ?? '', session: null, turn: null, doing: null, subagents: [], processes: [], blocks: (input.now.blocks ?? []).filter((b) => b.agentId === a.id), modelSwitch: a.live?.modelSwitch ? { launched: a.live.modelSwitch.launched, running: a.live.modelSwitch.running, provider: a.live.modelSwitch.provider } : null, ownHidden: 0 }
+    const base: ActivityPart = { agentId: a.id, name: a.name, role, state: stateOf(a), line: a.live?.text ?? '', session: null, turn: null, doing: null, subagents: [], processes: [], blocks: (input.now.blocks ?? []).filter((b) => b.agentId === a.id), modelSwitch: a.live?.modelSwitch ? { launched: a.live.modelSwitch.launched, running: a.live.modelSwitch.running, ...(a.live.modelSwitch.notOffered ? { notOffered: true as const } : {}), provider: a.live.modelSwitch.provider } : null, ownHidden: 0 }
     const live = a.live
     if (!live) return base
     // Its session the list doesn't have yet (just started; the list is read again later): drawn from its live state.

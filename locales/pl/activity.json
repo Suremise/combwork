@@ -77,6 +77,7 @@
   "activity.map.toggleMap": "Mapa",
   "activity.modelSwitch": "Model zmieniony: {launched} → {running}",
   "activity.modelSwitch.tip": "Jego agent kodujący zmienił model sam albo przy własnym pytaniu. Widoczne, dopóki działa na innym modelu; uruchom agenta ponownie, aby wrócić do modelu jego połączenia.",
+  "activity.modelNotOffered.tip": "To konto nie oferuje modelu jego połączenia, więc jego agent kodujący używa zamiast niego innego. Wybierz inny model dla jego połączenia w Ustawieniach agenta: ponowne uruchomienie go nie przywróci.",
   "activity.noPrompt": "(prompt bez tekstu)",
   "activity.notEnded": "{why, select, notOwn {{label} nie jest już procesem tego agenta: nic nie zakończono.} cli {{label} to CLI agenta: użyj Zatrzymaj, aby je zakończyć.} other {Nie udało się zakończyć: {label}. Może nadal działać.}}",
   "activity.notRunning": "Nie działa",

@@ -106,6 +106,7 @@
   "session.modeOffer.switch": "立即切换",
   "session.modeOffer.title": "权限模式已改为{modes}",
   "session.model.switched": "{cli} 现在使用 {running}，而不是其连接指定的 {launched}。重启智能体即可回到 {launched}。",
+  "session.model.switchedNotOffered": "此账户不提供 {launched}：{cli} 改用 {running}。请在“智能体设置”中为其连接选择其他模型。",
   "session.model.switchedTitle": "{agent} 正在使用另一个模型",
   "session.movedFresh.body": "{n, plural, other {# 个对话}}已重新开始：它们的文件夹随旧数据文件夹移动到了 .combwork，因此无法在那里继续。之前的对话保留在会话历史中，可以阅读。",
   "session.newConversation.didntStop": "它没有停止，因此没有开始新对话。",

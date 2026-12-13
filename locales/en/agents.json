@@ -1351,6 +1351,10 @@
     "defaultMessage": "Hide older versions",
     "description": "Link under the model picker: hides the older models again."
   },
+  "agents.picker.modelNotOffered": {
+    "defaultMessage": "Not offered by this account: {provider} runs its own default model instead.",
+    "description": "Under the model picker (HI-3655), when the chosen model isn't one the account offers (its coding agent's own model list doesn't have it): the coding agent ({provider}, e.g. \"Antigravity CLI\") ignores it and runs its default model."
+  },
   "agents.picker.noEffort": {
     "defaultMessage": "{model} has no effort setting.",
     "description": "Under the effort picker: the chosen model ({model}: its name) doesn't take an effort level."
@@ -1518,6 +1522,10 @@
   "agents.settings.appliesNext": {
     "defaultMessage": "Changes apply the next time {agent} starts; the running session keeps its settings until then.",
     "description": "Under Agent Settings for a running agent ({agent})."
+  },
+  "agents.settings.modelSwitch": {
+    "defaultMessage": "{notOffered, select, yes {{provider} runs {running}: {launched}, its connection's model, isn't offered by this account. Choose another model for its connection.} other {{provider} now runs {running}, not {launched}, its connection's model. Restart the agent to go back to it.}}",
+    "description": "Under Agent Settings of a running agent whose coding agent ({provider}, e.g. \"Antigravity CLI\") runs another model ({running}) than Combwork started it with ({launched}); both are model names. notOffered yes: the account doesn't offer that model any more (HI-3655), so only choosing another model for the agent's connection (the account setup it runs on) helps; other: the CLI switched by itself (HI-2609), and a restart goes back."
   },
   "agents.settings.note": {
     "defaultMessage": "Note",

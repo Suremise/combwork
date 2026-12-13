@@ -266,5 +266,6 @@
   "panes.watchCell.agents": "{agents}の完了",
   "panes.watchCell.cardsInto": "{cards} → {column}",
   "panes.worktree.toMerge": "マージ対象：{work}",
-  "panes.footer.modelSwitched": "接続のモデル{launched}で起動しましたが、{provider}は現在{running}で動いています。{launched}に戻すにはエージェントを再起動してください。"
+  "panes.footer.modelSwitched": "接続のモデル{launched}で起動しましたが、{provider}は現在{running}で動いています。{launched}に戻すにはエージェントを再起動してください。",
+  "panes.footer.modelNotOffered": "{launched}はこのアカウントでは提供されていないため、{provider}は代わりに{running}で動いています。「エージェント設定」で接続に別のモデルを選んでください。"
 }

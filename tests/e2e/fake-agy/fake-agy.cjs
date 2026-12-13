@@ -127,8 +127,12 @@ function statusLine(state, extra = {}) {
   const cmd = settings.statusLine?.command
   if (!cmd) return
   if (quota) extra = { ...quota, ...extra }
-  const model = flag('--model') || 'Gemini 3.8 Flash (Low)'
-  const input = JSON.stringify({ conversation_id: named ? conv : '', session_id: named ? conv : '', transcript_path: transcript.replace(/\\/g, '/'), agent_state: state, cwd: process.cwd(), model: { id: model, display_name: model, effort: flag('--effort') || 'low' }, context_window: { context_window_size: 1048576 }, product: 'antigravity', ...extra })
+  // The model by its display name only, as agy names it (HI-3655): a listed model's name from `agy models`; a --model it
+  // doesn't list runs as its default, at that model's effort, whatever --model and --effort say (1.5.30, HI-3651).
+  const listed = fs.readFileSync(path.join(FIX, 'models-antigravity-1.5.0.txt'), 'utf8').split(/\r?\n/).map((l) => l.split('\t')).find(([id]) => id && id === flag('--model'))
+  const model = listed ? listed[1] : 'Gemini 3.8 Flash (Low)'
+  const effort = listed || !flag('--model') ? flag('--effort') || 'low' : 'low'
+  const input = JSON.stringify({ conversation_id: named ? conv : '', session_id: named ? conv : '', transcript_path: transcript.replace(/\\/g, '/'), agent_state: state, cwd: process.cwd(), model: { id: model, display_name: model, effort }, context_window: { context_window_size: 1048576 }, product: 'antigravity', ...extra })
   spawnSync(process.env.ComSpec || 'cmd.exe', [asAgy(cmd)], { windowsVerbatimArguments: true, input, timeout: 5000, windowsHide: true })
   log({ kind: 'status', state, ...extra })
 }

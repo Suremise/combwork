@@ -266,5 +266,6 @@
   "panes.watchCell.agents": "Fin du tour : {agents}",
   "panes.watchCell.cardsInto": "{cards} → {column}",
   "panes.worktree.toMerge": "À fusionner : {work}",
-  "panes.footer.modelSwitched": "Lancé avec {launched}, le modèle de sa connexion ; {provider} utilise maintenant {running}. Redémarre l’agent pour revenir à {launched}."
+  "panes.footer.modelSwitched": "Lancé avec {launched}, le modèle de sa connexion ; {provider} utilise maintenant {running}. Redémarre l’agent pour revenir à {launched}.",
+  "panes.footer.modelNotOffered": "{launched} n’est pas proposé par ce compte : {provider} utilise {running} à la place. Choisis un autre modèle pour sa connexion dans Paramètres de l’agent."
 }

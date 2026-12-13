@@ -77,6 +77,7 @@
   "activity.map.toggleMap": "Mapa",
   "activity.modelSwitch": "Modelo cambiado: {launched} → {running}",
   "activity.modelSwitch.tip": "Su agente de código cambió de modelo por sí mismo o en una pregunta propia. Se muestra mientras usa el otro modelo; reinicia el agente para volver al de su conexión.",
+  "activity.modelNotOffered.tip": "Esta cuenta no ofrece el modelo de su conexión, así que su agente de código usa otro en su lugar. Elige otro modelo para su conexión en Configuración del agente: reiniciar no lo traería de vuelta.",
   "activity.noPrompt": "(prompt sin texto)",
   "activity.notEnded": "{why, select, notOwn {{label} ya no es uno de los procesos de este agente: no se terminó nada.} cli {{label} es la CLI del agente: usa Detener para terminarla.} other {No se pudo terminar {label}: puede que siga en ejecución.}}",
   "activity.notRunning": "No se está ejecutando",

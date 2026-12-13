@@ -2857,6 +2857,11 @@ textarea.input {
   margin-top: 4px;
   font-size: 11px;
 }
+/* A chosen model the account doesn't offer (HI-3655). */
+.model-picker .hint.warn {
+  margin-top: 4px;
+  color: var(--warning);
+}
 
 h2.section {
   font-size: 13px;
