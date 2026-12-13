@@ -160,7 +160,7 @@ const check = (name, ok, extra = '') => {
     const sb = await startAndTrust(b)
     await send(b.id, 'edit a.ts probe other', ['working', 'finished'])
     const lockEvents = path.join(copilotHome, 'session-state', sb.sessionId, 'events.jsonl')
-    const refusal = () => (fs.existsSync(lockEvents) ? fs.readFileSync(lockEvents, 'utf8').split('\n').filter((l) => /"type":"tool\.execution_complete"/.test(l)).map((l) => { try { return JSON.parse(l).data?.error } catch { return undefined } }).find((e) => e?.code === 'denied' && /^Denied by preToolUse hook: Cop A is editing a\.ts/.test(e.message ?? '')) : undefined)
+    const refusal = () => (fs.existsSync(lockEvents) ? fs.readFileSync(lockEvents, 'utf8').split('\n').filter((l) => /"type":"tool\.execution_complete"/.test(l)).map((l) => { try { return JSON.parse(l).data?.error } catch { return undefined } }).find((e) => e?.code === 'denied' && (e.message ?? '').startsWith('Denied by preToolUse hook: Cop A is editing a.ts')) : undefined)
     const denied = await lib.until(async () => refusal() ?? null, lib.timing('hang.ui'), 300)
     check("B: its edit of the file A holds is refused by the lock", !!denied, `${(await screen(b.id)).slice(-300)} | ${fs.existsSync(lockEvents) ? fs.readFileSync(lockEvents, 'utf8').slice(-600) : 'no events.jsonl'}`)
     check('B: its turn finishes', !!(await reach(b.id, ['finished'])), await status(b.id))
