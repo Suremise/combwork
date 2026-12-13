@@ -139,7 +139,6 @@ async function startWith(entries: unknown[], o: { readyMs?: number; reason?: str
   events = await import('../src/main/events')
   const file = join(dir, 'restart.json')
   m.setTimingsForTests({ recordFile: file, readyMs: o.readyMs ?? 300, stopMs: 50 })
-  const { writeFileSync } = await import('fs')
   writeFileSync(file, JSON.stringify({ version: 1, reason: o.reason ?? 'install', entries, ...(o.ranOn ? { ranOn: o.ranOn } : {}) }))
   m.loadRestartRecord(file)
   m.initRestartRecovery()
