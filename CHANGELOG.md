@@ -1,5 +1,11 @@
 # Release Notes
 
+## Unreleased
+
+### Changed
+
+- **A server account can use plain http to another machine** (HI-3648). Its base URL could be `http://` only to this PC, so a model server on another PC on your network needed an SSH tunnel or a TLS proxy. Now `http://` to any machine is accepted. Where a key would be sent that way, the dialog says so in one line, and it still saves. A server on a private network (such as 192.168.x.x, 10.x.x.x, a Tailscale address or a `.local` name) now counts as local, like one on this PC: it needs no key, and its conversations are free (local).
+
 ## 1.8.0 — 2026-12-01
 
 ### Fixed

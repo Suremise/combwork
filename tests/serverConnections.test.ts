@@ -191,7 +191,22 @@ describe('a server connection and its key', () => {
     const inUrl = await outcome(servers.addServerConnection({ ...deepseek, baseUrl: `https://api.example.com/${plain}`, key: plain }))
     expect(inUrl).toMatch(/appears in the base URL/)
     expect(await outcome(servers.addServerConnection({ ...deepseek, baseUrl: 'https://api.example.com/?k=1' }))).toMatch(/query/)
-    expect(await outcome(servers.addServerConnection({ ...deepseek, baseUrl: 'http://api.example.com' }))).toMatch(/https/)
+  })
+
+  it('http to another machine (HI-3648): saved with its key, bound to that origin; the URL rules and the key removal on a move hold', async () => {
+    const lan = await serverOn({ name: 'Basalt', preset: undefined, baseUrl: 'http://192.168.1.20:8080', key: KEY })
+    expect(accounts.getAccount(lan.id)!.server!.baseUrl).toBe('http://192.168.1.20:8080')
+    expect(store()[lan.id]).toMatchObject({ origin: 'http://192.168.1.20:8080' })
+    const conn = (await launch(lan.id))!
+    try {
+      expect(conn.server!.env).toMatchObject({ ANTHROPIC_BASE_URL: 'http://192.168.1.20:8080', ANTHROPIC_AUTH_TOKEN: KEY })
+    } finally {
+      conn.release()
+    }
+    expect(await outcome(servers.addServerConnection({ ...deepseek, baseUrl: 'http://user:pw@192.168.1.20:8080' }))).toMatch(/user name or password/)
+    expect(await outcome(servers.addServerConnection({ ...deepseek, baseUrl: 'http://192.168.1.20:8080/?k=1' }))).toMatch(/query/)
+    expect(await servers.editServerConnection(lan.id, { baseUrl: 'http://192.168.1.21:8080' })).toEqual({ keyCleared: true })
+    expect(store()[lan.id]).toBeUndefined()
   })
 
   it("Windows' protection unavailable: the key is refused, nothing written", async () => {
@@ -305,6 +320,19 @@ describe('launching on a server connection', () => {
     } finally {
       conn.release()
     }
+  })
+
+  it('no key (HI-3648): a server on a private network runs with the placeholder and is free; a public one over http is refused', async () => {
+    const lan = await serverOn({ name: 'Basalt', preset: undefined, baseUrl: 'http://basalt.local:8080', models: [{ id: 'qwen4', as: ['opus'] }] })
+    const conn = (await launch(lan.id))!
+    try {
+      expect(conn.server!.env).toMatchObject({ ANTHROPIC_BASE_URL: 'http://basalt.local:8080', ANTHROPIC_AUTH_TOKEN: 'none', ANTHROPIC_MODEL: 'qwen4' })
+      expect(conn.server!.local).toBe(true)
+    } finally {
+      conn.release()
+    }
+    const pub = await serverOn({ name: 'Public', preset: undefined, baseUrl: 'http://api.example.com' })
+    expect(await outcome(launch(pub.id))).toMatch(/has no key/)
   })
 
   it('no key: refused for a server on another computer; a server on this PC gets the placeholder, nothing inherited', async () => {

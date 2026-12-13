@@ -4564,8 +4564,8 @@
     "description": "A server connection's line in Settings → Accounts & Connections: its server's host, and its key by its last 4 characters ({last4})."
   },
   "settings.connections.server.hostLocal": {
-    "defaultMessage": "{host} · On this PC, no key",
-    "description": "A server connection's line: its server is on this computer and has no key (none needed)."
+    "defaultMessage": "{host} · Local server, no key",
+    "description": "A server connection's line: its server is on this computer or the local network and has no key (none needed)."
   },
   "settings.connections.server.hostNoKey": {
     "defaultMessage": "{host} · No key",
@@ -4592,8 +4592,8 @@
     "description": "Under a server connection's API key box: how Combwork keeps the key, and that an agent running on it can read it (it is in the agent's environment)."
   },
   "settings.connections.server.keyLocal": {
-    "defaultMessage": "Not needed for a server on this PC.",
-    "description": "Under a server connection's API key box when its base URL is this computer (localhost): the key may be left empty."
+    "defaultMessage": "Not needed for a server on this PC or your local network.",
+    "description": "Under a server connection's API key box when its base URL is this computer (localhost) or a private network address (192.168.x.x, a .local name): the key may be left empty."
   },
   "settings.connections.server.keySave": {
     "defaultMessage": "Save Key",
@@ -4636,7 +4636,7 @@
     "description": "A warning in the dialog changing a server connection's base URL: the new URL is on another server, so the saved key (for the old server) is deleted when it is saved."
   },
   "settings.connections.server.needUrl": {
-    "defaultMessage": "Give the base URL in full, starting with https:// (or http:// for this PC).",
+    "defaultMessage": "Give the base URL in full, starting with https:// or http://.",
     "description": "A server connection form's error: the base URL is empty or can't be used."
   },
   "settings.connections.server.needsKey": {
@@ -4738,6 +4738,10 @@
   "settings.connections.server.tokens": {
     "defaultMessage": "tokens",
     "description": "Beside a server connection's model's Context size and Output budget fields (HI-2682): the unit."
+  },
+  "settings.connections.server.unencrypted": {
+    "defaultMessage": "This key is sent unencrypted to {host} (http://).",
+    "description": "A one-line warning in a server connection's dialogs (Add, Edit, its API key) when it has a key and its base URL is plain http:// to another computer ({host}: its host and port, \"192.168.1.20:8080\"): anyone on the network between could read the key. Saving is allowed."
   },
   "settings.connections.server.unsupported": {
     "defaultMessage": "{why, select, alias {Not supported for this model: Claude Code reads this ID as one of its aliases.} other {Not supported for this model: IDs with claude, [1m] or a date suffix aren’t supported here.}}",

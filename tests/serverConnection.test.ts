@@ -1,19 +1,28 @@
-// A server connection's rules (HI-1772, shared/serverConnection.ts): which base URLs are taken and which are this PC's,
+// A server connection's rules (HI-1772, shared/serverConnection.ts): which base URLs are taken and which are local (HI-3648),
 // what a key and a model id may be, how models stand in for the CLI's aliases, and a model listing's reply.
 import { describe, expect, it } from 'vitest'
-import { aliasModels, cleanModels, isLoopbackHost, keyProblem, keepListedRemote, listedIds, listedRemote, listingUrl, LISTED_MAX, mergeListed, parseBaseUrl, serverDefaultModel, serverModelOf, withRemote } from '../src/shared/serverConnection'
+import { aliasModels, cleanModels, isLoopbackHost, isPrivateHost, keyProblem, keepListedRemote, listedIds, listedRemote, listingUrl, LISTED_MAX, mergeListed, parseBaseUrl, serverDefaultModel, serverModelOf, withRemote } from '../src/shared/serverConnection'
 import { providerDescriptor } from '../src/shared/providers'
 import { serverModelLabel } from '../src/shared/models'
 
 describe('a base URL (parseBaseUrl)', () => {
   it('https anywhere, its trailing slashes dropped, its origin what a key is bound to', () => {
-    expect(parseBaseUrl('https://api.deepseek.com/anthropic/')).toEqual({ ok: true, url: 'https://api.deepseek.com/anthropic', origin: 'https://api.deepseek.com', local: false })
+    expect(parseBaseUrl('https://api.deepseek.com/anthropic/')).toEqual({ ok: true, url: 'https://api.deepseek.com/anthropic', origin: 'https://api.deepseek.com', local: false, thisPc: false, unencrypted: false })
     expect(parseBaseUrl('  https://gw.example.com:8443  ')).toMatchObject({ ok: true, origin: 'https://gw.example.com:8443' })
   })
-  it('http only to this PC: localhost, 127.0.0.0/8 (as the URL parser writes it) and [::1]', () => {
-    for (const u of ['http://localhost:11434', 'http://127.0.0.1:8080/x', 'http://127.5.6.7', 'http://[::1]:1234', 'http://2130706433/', 'http://LOCALHOST']) expect(parseBaseUrl(u), u).toMatchObject({ ok: true, local: true })
-    for (const u of ['http://localhost.example.com', 'http://127.0.0.1.nip.io', 'http://[::ffff:7f00:1]', 'http://10.0.0.1', 'http://example.com']) expect(parseBaseUrl(u), u).toEqual({ ok: false, why: 'remoteHttp' })
+  it('this PC: localhost, 127.0.0.0/8 (as the URL parser writes it) and [::1], over http not unencrypted', () => {
+    for (const u of ['http://localhost:11434', 'http://127.0.0.1:8080/x', 'http://127.5.6.7', 'http://[::1]:1234', 'http://2130706433/', 'http://LOCALHOST']) expect(parseBaseUrl(u), u).toMatchObject({ ok: true, local: true, thisPc: true, unencrypted: false })
     expect(isLoopbackHost('127.0.0.256')).toBe(false)
+  })
+  it('http to any host (HI-3648): taken, and unencrypted where it is another machine', () => {
+    for (const u of ['http://localhost.example.com', 'http://127.0.0.1.nip.io', 'http://[::ffff:7f00:1]', 'http://example.com', 'http://8.8.8.8:80']) expect(parseBaseUrl(u), u).toMatchObject({ ok: true, local: false, thisPc: false, unencrypted: true })
+    expect(parseBaseUrl('http://192.168.1.20:8080')).toEqual({ ok: true, url: 'http://192.168.1.20:8080', origin: 'http://192.168.1.20:8080', local: true, thisPc: false, unencrypted: true })
+    expect(parseBaseUrl('https://192.168.1.20')).toMatchObject({ ok: true, local: true, unencrypted: false })
+  })
+  it('a private network counts as local (HI-3648): RFC 1918, link-local, CGNAT, IPv6 ULA and link-local, .local names', () => {
+    for (const h of ['10.0.0.1', '10.255.255.255', '172.16.0.1', '172.31.255.1', '192.168.0.1', '169.254.10.1', '100.64.0.1', '100.127.255.254', '[fd00::1]', '[fc12:3456::1]', '[fe80::1]', '[febf::1]', 'basalt.local', 'a.b.local', 'BASALT.LOCAL']) expect(isPrivateHost(h), h).toBe(true)
+    for (const h of ['11.0.0.1', '172.15.0.1', '172.32.0.1', '192.169.0.1', '169.253.0.1', '100.63.0.1', '100.128.0.1', '8.8.8.8', '[2001:db8::1]', '[fc::1]', '[fec0::1]', '[::ffff:a00:1]', 'local', '.local', 'example.com', 'local.example.com', 'basalt', '10.0.0.256']) expect(isPrivateHost(h), h).toBe(false)
+    for (const u of ['http://10.1.2.3:8080', 'http://basalt.local:8080', 'http://[fd00::5]:11434', 'http://100.101.102.103']) expect(parseBaseUrl(u), u).toMatchObject({ ok: true, local: true, thisPc: false })
   })
   it('no user name or password, query or fragment (a key would be kept in config), nor another scheme', () => {
     expect(parseBaseUrl('http://127.0.0.1@evil.example.com')).toEqual({ ok: false, why: 'userinfo' })

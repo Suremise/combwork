@@ -2207,7 +2207,7 @@ export function effectiveModels(caps: ServerCaps, server: ServerConnection): Ser
 }
 
 /**
- * Whether a server connection runs only on this PC (HI-1773): its server is, and none of its models is one the server
+ * Whether a server connection runs only locally (HI-1773): its server is on this PC or a private network (HI-3648), and none of its models is one the server
  * runs elsewhere (effectiveModels). Its sessions are then free (local).
  */
 export function runsLocally(caps: ServerCaps, server: ServerConnection, local: boolean): boolean {
@@ -2226,7 +2226,7 @@ function shownServer(a: Account): Account {
 
 /**
  * A server connection's part of a launch (HI-1772): its key decrypted for this launch's environment (refused without
- * one, unless its server is this machine's), and that key masked from now until the launch's process is gone.
+ * one, unless its server is local: this PC or a private network, HI-3648), and that key masked from now until the launch's process is gone.
  */
 async function serverPart(a: Account, caps: ServerCaps, agentName: string): Promise<{ part: NonNullable<LaunchConnection['server']>; keyV: string | null; origin: string }> {
   const b = parseBaseUrl(a.server?.baseUrl ?? '')

@@ -1186,6 +1186,7 @@ interface CombworkMessageValues {
   'settings.connections.server.setUpFailed': undefined
   'settings.connections.server.tight': undefined
   'settings.connections.server.tokens': undefined
+  'settings.connections.server.unencrypted': { host: string | number }
   'settings.connections.server.unsupported': { why: string }
   'settings.connections.server.why.failed': { status: string | number }
   'settings.connections.server.why.forbidden': undefined

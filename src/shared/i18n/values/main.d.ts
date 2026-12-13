@@ -372,7 +372,6 @@ interface CombworkMessageValues {
   'main.server.unsupported': { cli: string | number }
   'main.server.url.extra': undefined
   'main.server.url.invalid': undefined
-  'main.server.url.remoteHttp': undefined
   'main.server.url.scheme': undefined
   'main.server.url.userinfo': undefined
   'main.slots.detachFailed.message': { said: string; error: string | number; target: string | number; slot: string | number; folder: string | number; command: string | number }
