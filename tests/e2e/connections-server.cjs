@@ -167,6 +167,21 @@ const read = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '')
     check('…its row says it is a local server, with no key', !!(await lib.until(async () => (await row('Ollama').innerText().catch(() => '')).includes(`127.0.0.1:${port} · Local server, no key`), HUNG_MS)))
     await shots('local')
 
+    // --- HI-3648: a keyless server on another machine over http: its Add Key… warns only once a key is typed.
+    const lan = await inv('connections:addServer', { cli: 'claude-code', name: 'Basalt', baseUrl: 'http://192.168.1.20:8080', models: [{ id: 'qwen4', as: ['opus'] }], modelsFrom: 'typed' })
+    check('HI-3648: http to another machine is added, keyless, as a local server', !!(await lib.until(async () => (await row('Basalt').innerText().catch(() => '')).includes('192.168.1.20:8080 · Local server, no key'), HUNG_MS)))
+    await row('Basalt').locator('[data-key-action]').click()
+    const keyDialog = page.locator('.dialog', { has: page.locator('[data-save-key]') })
+    await keyDialog.waitFor({ timeout: HUNG_MS })
+    check('…its key dialog, no key stored or typed: no warning', (await keyDialog.locator('[data-warning="unencrypted"]').count()) === 0)
+    await keyDialog.locator('#server-key').fill(KEY)
+    check('…a key typed: warned it goes unencrypted to its host', !!(await lib.until(async () => (await keyDialog.locator('[data-warning="unencrypted"]').innerText().catch(() => '')).includes('192.168.1.20:8080'), HUNG_MS)))
+    await keyDialog.locator('#server-key').fill('')
+    check('…cleared: no warning again', !!(await lib.until(async () => (await keyDialog.locator('[data-warning="unencrypted"]').count()) === 0, HUNG_MS)))
+    await keyDialog.locator('.btn.subtle').click()
+    await keyDialog.waitFor({ state: 'detached', timeout: HUNG_MS })
+    await inv('connections:remove', lan.id)
+
     // --- HI-2682: a local model's Context size and Output budget, in Edit Server….
     // Two, still running from above, stopped first: its next start reads them.
     await inv('session:stop', alpha, 'a-two')

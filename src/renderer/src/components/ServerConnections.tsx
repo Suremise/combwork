@@ -399,10 +399,11 @@ export function AddConnectionDialog({ clis, onClose, onSignIn }: { clis: readonl
 }
 
 /** Asks a server connection's key, in a password box: sent once to main, cleared here as soon as it is saved. */
-function KeyDialog({ c, onClose }: { c: Account; onClose: () => void }) {
+function KeyDialog({ c, hasKey, onClose }: { c: Account; hasKey: boolean; onClose: () => void }) {
   const url = parseBaseUrl(c.server?.baseUrl ?? '')
-  const unencrypted = url.ok && url.unencrypted
   const [key, setKey] = useState('')
+  // No key, no warning (HI-3648): only a key stored or typed would go over plain http.
+  const unencrypted = url.ok && url.unencrypted && (hasKey || !!key)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const save = async (): Promise<void> => {
@@ -547,7 +548,7 @@ export function ServerConnectionDetail({ c, keyLast4, needsSetUp, onSetUp }: { c
         {/* Set Up is a sign-in CLI's first-run screens (HI-1870): a server-only CLI has none (HI-3197). */}
         {features.setUp && <button className={needsSetUp ? 'btn primary small' : 'btn subtle small'} data-set-up onClick={() => onSetUp(c.id)}>{tr(M.setUp)}</button>}
       </div>
-      {dialog === 'key' && <KeyDialog c={c} onClose={() => setDialog(null)} />}
+      {dialog === 'key' && <KeyDialog c={c} hasKey={!!keyLast4} onClose={() => setDialog(null)} />}
       {dialog === 'edit' && <EditServerDialog c={c} hasKey={!!keyLast4} onClose={() => setDialog(null)} />}
       {dialog === 'check' && <ServerDiagnosticsDialog c={c} onClose={() => setDialog(null)} />}
     </div>
