@@ -82,7 +82,7 @@ const id = 'g1'
 const key = `${project.toLowerCase()}#${id}`
 type Entry = Record<string, unknown> & { state: Record<string, unknown> }
 const live = (sessions as unknown as { live: Map<string, Entry> }).live
-const internals = sessions as unknown as { applyDetails(l: Entry, d: Record<string, unknown>): void }
+const internals = sessions as unknown as { applyDetails(l: Entry, d: ReturnType<typeof agyStatusDetails>): void }
 
 function running(model: string): Entry {
   const e: Entry = { state: { projectPath: project, agentId: id, agentName: 'Gem', runId: 'run1', status: 'ready', open: [], provider: 'antigravity', startedAt: '2026-12-13T04:25:00.000Z', launchedWith: { model, effort: 'low', own: true } }, adapter: antigravity }
