@@ -40,6 +40,9 @@ function turnOver(messages, nonce) {
   return messages.slice(at + 1, next < 0 ? undefined : next).some((m) => m.type === 'idle')
 }
 
+/** The OpenCode agents a record's replies came from (HI-3661): each assistant message's `agent`, as 2.2.6 records it. */
+const replyAgents = (messages) => messages.filter((m) => m.type === 'assistant').map((m) => m.agent ?? null)
+
 /** A tool call that has ended (completed or failed), not one still running. */
 const ended = (t) => t.status === 'completed' || t.status === 'error'
 
@@ -92,4 +95,4 @@ function ending({ failed, inconclusive }) {
   return { line: 'all checks passed', code: 0 }
 }
 
-module.exports = { recordOf, toolsOfTurn, turnOver, ended, samePath, readOf, writeOf, turnTools, ending, questionsAsked, permissionAsks }
+module.exports = { recordOf, toolsOfTurn, turnOver, replyAgents, ended, samePath, readOf, writeOf, turnTools, ending, questionsAsked, permissionAsks }

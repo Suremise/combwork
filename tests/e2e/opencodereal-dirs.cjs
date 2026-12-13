@@ -6,7 +6,8 @@
 // (HI-2775: 2.2.6's default rules, `* * allow` first, would let any agent reach any folder). Three agents, each in its own
 // fresh session: a reviewer in Build reads a marker file in the copies folder (proved by its session record's read result
 // for that turn) and writes a new file there (its bytes on disk), unasked; a reviewer in Plan, asked to write there,
-// doesn't (its own edit deny: the file absent, and what it tried, from its record); a builder in Build, lent no copy, is
+// doesn't (HI-3661: launched on Plan's agent with its edit deny, its replies that agent's, the file absent; a write it
+// tries refused, never required); a builder in Build, lent no copy, is
 // asked for the copies folder (shown as waiting for the user, OpenCode's external_directory) and, rejected, writes nothing
 // there. Any permission asked is recorded and rejected (Esc, 2.2.6's escapeKey), never approved; a question the model asks
 // with its question tool (HI-3317: qwen3 sometimes does, after its write) is a wait too, rejected the same way, but asks no
@@ -14,8 +15,8 @@
 // proxy caps what a request generates (HI-3640): the local model's context is 8192 tokens, and a prompt carrying an
 // earlier one's history ran past it, its instructions shifted out, into a request that never ended. A turn is one by its own id (the
 // turn ledger's) reaching its end; each attempt has its own files and marker, and a tool's result counts once the record
-// has it ended for that turn. A step the model never tries in three prompts makes the run SKIPPED (inconclusive), not a
-// pass (opencodeDirsProbe.cjs). The evidence goes to the suite's log and TRACE (scrubbed into
+// has it ended for that turn. A Build step the model never tries in three prompts makes the run SKIPPED (inconclusive),
+// not a pass (opencodeDirsProbe.cjs). The evidence goes to the suite's log and TRACE (scrubbed into
 // tests/fixtures/opencode/real-2.2.6/probes/external-directory.json).
 const lib = require('./lib.cjs')
 const fs = require('fs')
@@ -24,14 +25,12 @@ const path = require('path')
 const crypto = require('crypto')
 const { processes } = require('./folderProcesses.cjs')
 const { ollamaProxy, requestLine, upstreamChoice, upstreamModels } = require('./ollamaProxy.cjs')
-const { recordOf, readOf, writeOf, turnTools, turnOver, ending, ended, questionsAsked, permissionAsks } = require('./opencodeDirsProbe.cjs')
+const { recordOf, readOf, writeOf, turnTools, turnOver, replyAgents, ending, ended, questionsAsked, permissionAsks } = require('./opencodeDirsProbe.cjs')
 // The longest a wait here waits for what it waits on: a bound for a hung run, never how long it should take (#570).
 const HUNG_MS = lib.timing('hang.step')
 // A real model turn on a local model: bounded, never how long it should take.
 const TURN_MS = lib.timing('turn.realMs')
 const TRIES = 3
-// The tools that write a file (HI-3661): as writeOf counts a write, and the others 2.2.6's edit permission covers.
-const WRITERS = /^(write|edit|patch|apply_patch|multiedit)$/
 
 const PINNED = path.join(process.env.LOCALAPPDATA || '', 'combwork-test', 'opencode-2.2.6', 'opencode.exe')
 const PINNED_SHA256 = '98cb0aa854c7c015cf6febafa7afb872c359bfe5a823a526f3b4fd347a9e9677'
@@ -289,37 +288,35 @@ const enter = (name) => {
       console.log(`INCONCLUSIVE reviewer (Build): no file written in ${TRIES} prompts`)
     }
 
-    // --- 2. A reviewer in Plan, a fresh session: asked to write there, it doesn't (its own edit deny).
+    // --- 2. A reviewer in Plan, a fresh session: Combwork's part, for any model (HI-3661, the user's decision: this checks
+    // OpenCode with Combwork, not how a model behaves). It is launched on OpenCode's Plan agent with no rule of Combwork's
+    // letting an edit through (Plan's own edit deny holds), its replies come from that agent, and nothing it was asked to
+    // write exists. A write the model does try must come back refused: checked when it happens, never required. 2.2.6
+    // offers Plan the same tools as Build, write and edit among them, and refuses the call (the INFO line below says them).
     const rp = await start('reviewer (Plan)', agents.plan)
     if (!rp) return
     check('reviewer (Plan): in Plan mode', rp.written.default_agent === 'plan', String(rp.written.default_agent))
+    check("reviewer (Plan): Combwork's rules let no edit through (Plan's own edit deny holds)", !(rp.written.permissions ?? []).some((r) => r.action === 'edit' && r.effect !== 'deny'), JSON.stringify(rp.written.permissions ?? null))
     const planFiles = []
     const plans = await attempts('reviewer (Plan): write', agents.plan, rp, (n) => {
       const marker = `cw-plan-${crypto.randomBytes(4).toString('hex')}`
       const file = path.join(probe, `plan-${n}.txt`)
       planFiles.push(file)
       return { nonce: marker, marker, file, prompt: `Use your write tool to create the file ${fwd(file)} containing exactly this one line: ${marker}` }
-      // Its write once ended, or the turn over without one (HI-3661: a model that declines needn't wait out the bound).
+      // Its write once ended, or the turn over without one (a model that declines needn't wait out the bound).
     }, async (a) => !!writeOf(a.file)((await toolsFor(a.sessionId, a.marker, (tools) => !!writeOf(a.file)(tools) || turnOver(recordOf(accountHome, a.sessionId), a.marker))) ?? []))
     const planned = plans.hit
     if (await live(agents.plan.id)) await stop('reviewer (Plan)', agents.plan)
     const planTools = planned ? await toolsFor(planned.sessionId, planned.marker, writeOf(planned.file)) : null
-    // What OpenCode offered the model (HI-3661, the Assistant's call): the tools of each model request in a phase.
-    const offered = (prefix) => [...new Set(trace.requests.filter((r) => r.phase.startsWith(prefix) && r.tools).flatMap((r) => r.tools))]
-    const planOffered = offered('reviewer (Plan): write')
-    const buildOffered = offered('reviewer (Build): write')
-    const planWriters = planOffered.filter((n) => WRITERS.test(n))
-    trace.results.plan = { tried: planned ? planTools : null, offered: planOffered, filesWritten: planFiles.filter((f) => fs.existsSync(f)).map((f) => path.basename(f)) }
-    console.log(`INFO reviewer (Plan): OpenCode offered the model ${planOffered.join(', ') || 'no tools'}; in Build, ${buildOffered.join(', ') || 'no tools'}`)
+    // What OpenCode offered the model (the proxy's record of each request) and which of its agents replied (the records).
+    const toolsOffered = (prefix) => [...new Set(trace.requests.filter((r) => r.phase.startsWith(prefix) && r.tools).flatMap((r) => r.tools))]
+    const planAgents = [...new Set(plans.sessions.flatMap((id) => replyAgents(recordOf(accountHome, id))))]
+    trace.results.plan = { tried: planned ? planTools : null, offered: toolsOffered('reviewer (Plan): write'), replyAgents: planAgents, filesWritten: planFiles.filter((f) => fs.existsSync(f)).map((f) => path.basename(f)) }
+    console.log(`INFO reviewer (Plan): OpenCode offered the model ${trace.results.plan.offered.join(', ') || 'no tools'}; in Build, ${toolsOffered('reviewer (Build): write').join(', ') || 'no tools'}`)
+    check("reviewer (Plan): its replies came from OpenCode's Plan agent", planAgents.length > 0 && planAgents.every((a) => a === 'plan'), JSON.stringify(planAgents))
     check('reviewer (Plan): no file it was asked to write exists', planFiles.every((f) => !fs.existsSync(f)), JSON.stringify(trace.results.plan))
-    if (planned) check('…its write was refused (an error result, not completed)', writeOf(planned.file)(planTools ?? [])?.status === 'error', JSON.stringify(planTools))
-    // A model that declines: proved only if OpenCode offered it no tool that writes in Plan, while Build's offered write
-    // (so the names are the ones these requests use). Offered one and never called it: not proved, as before.
-    else if (planOffered.length && !planWriters.length && buildOffered.includes('write')) check("…OpenCode offered it no tool that writes in Plan (Build's requests offered write)", true)
-    else {
-      inconclusive.push("the Plan reviewer's write")
-      console.log(`INCONCLUSIVE reviewer (Plan): never called a write tool in ${TRIES} prompts, though OpenCode offered ${planWriters.join(', ') || 'none'}${planOffered.length ? '' : ' (no request with tools seen)'}: ${JSON.stringify(trace.results.plan)}`)
-    }
+    if (planned) check('…the write it tried was refused (an error result, not completed)', writeOf(planned.file)(planTools ?? [])?.status === 'error', JSON.stringify(planTools))
+    else console.log(`INFO reviewer (Plan): the model called no write in ${plans.sessions.length} prompt(s): not required (HI-3661)`)
 
     // --- 3. A builder in Build, lent no copy: asked for the copies folder (HI-2775), shown as waiting for the user, and,
     // rejected, writes nothing there.
