@@ -113,16 +113,20 @@ describe('transcript files', () => {
   it('tells a file renamed over another apart by its creation time where the filesystem gives it the same file id (HI-3659)', async () => {
     const dir = tempDir('cw-transcript-files-')
     const file = join(dir, 't.jsonl')
-    const next = join(dir, 'next.jsonl')
     writeFileSync(file, 'a\n')
     const before = statSync(file)
-    // A new file's creation time is later than the first's (polled: never a sleep).
-    await expect.poll(() => (writeFileSync(next, 'b\n'), statSync(next).birthtimeMs > before.birthtimeMs)).toBe(true)
+    // A replacement created later than the first file (polled, never a sleep): each try is a new file, as rewriting one
+    // keeps its creation time.
+    let tries = 0
+    let next = ''
+    await expect.poll(() => (next = join(dir, `next-${tries++}.jsonl`), writeFileSync(next, 'b\n'), statSync(next).birthtimeMs > before.birthtimeMs)).toBe(true)
     renameSync(next, file)
     const after = statSync(file)
     expect(fileIdentity(after)).not.toBe(fileIdentity(before))
     // CI's Windows runner gave the renamed file the old one's file id: its creation time still differs.
     expect(fileIdentity({ dev: after.dev, ino: before.ino, birthtimeMs: after.birthtimeMs })).not.toBe(fileIdentity(before))
     expect(fileIdentity(statSync(file))).toBe(fileIdentity(after))
+    // The same with fixed values: one file id, two creation times.
+    expect(fileIdentity({ dev: 7, ino: 42, birthtimeMs: 1000.5 })).not.toBe(fileIdentity({ dev: 7, ino: 42, birthtimeMs: 1000.6 }))
   })
 })
