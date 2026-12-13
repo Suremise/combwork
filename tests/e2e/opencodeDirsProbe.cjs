@@ -29,6 +29,20 @@ function toolsOfTurn(messages, nonce) {
   return messages.slice(at + 1, next < 0 ? undefined : next).flatMap((m) => (m.content ?? []).filter((c) => c.type === 'tool')).map((c) => ({ name: c.name, status: c.state?.status ?? null, input: c.state?.input ?? null, result: (c.state?.content ?? []).map((x) => x.text ?? '').join('\n').slice(0, 400), error: c.state?.error?.message ?? null }))
 }
 
+/**
+ * Whether the turn a user message holding `nonce` started is over in the record (HI-3661): 2.2.6's `idle` message after
+ * it, before the next user message. A turn that ended with no tool call then has none to wait for.
+ */
+function turnOver(messages, nonce) {
+  const at = messages.findIndex((m) => m.type === 'user' && String(m.text ?? '').includes(nonce))
+  if (at < 0) return false
+  const next = messages.findIndex((m, i) => i > at && m.type === 'user')
+  return messages.slice(at + 1, next < 0 ? undefined : next).some((m) => m.type === 'idle')
+}
+
+/** The OpenCode agents a record's replies came from (HI-3661): each assistant message's `agent`, as 2.2.6 records it. */
+const replyAgents = (messages) => messages.filter((m) => m.type === 'assistant').map((m) => m.agent ?? null)
+
 /** A tool call that has ended (completed or failed), not one still running. */
 const ended = (t) => t.status === 'completed' || t.status === 'error'
 
@@ -81,4 +95,4 @@ function ending({ failed, inconclusive }) {
   return { line: 'all checks passed', code: 0 }
 }
 
-module.exports = { recordOf, toolsOfTurn, ended, samePath, readOf, writeOf, turnTools, ending, questionsAsked, permissionAsks }
+module.exports = { recordOf, toolsOfTurn, turnOver, replyAgents, ended, samePath, readOf, writeOf, turnTools, ending, questionsAsked, permissionAsks }

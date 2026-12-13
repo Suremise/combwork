@@ -14,6 +14,7 @@ const px = require('./e2e/ollamaProxy.cjs') as {
   upstreamChoice: (env: Record<string, string | undefined>) => Choice
   forwardedEffort: (sent: unknown, efforts: string[] | null) => unknown
   literal: (s: string) => string
+  toolNames: (json: unknown) => string[] | null
   upstreamModels: (choice: Choice, timeout: number) => Promise<{ models: string[]; efforts: string[] | null } | null>
   ollamaProxy: (o: { upstream: Choice; requests: Entry[]; phase: () => string; extra?: (j: Record<string, unknown>) => Entry; efforts?: string[] | null }) => Promise<{ port: number; close: () => Promise<void> }>
 }
@@ -42,6 +43,12 @@ describe('forwardedEffort and literal (HI-3660)', () => {
     expect(px.forwardedEffort(undefined, ['none'])).toBe('none')
     expect(px.forwardedEffort('none', ['none'])).toBe('none')
     expect(px.forwardedEffort('high', ['low', 'high'])).toBe('high')
+  })
+  it('names the tools a request offers, nothing else of them (HI-3661)', () => {
+    expect(px.toolNames({ tools: [{ type: 'function', function: { name: 'read', description: 'x' } }, { type: 'function', function: { name: 'write' } }] })).toEqual(['read', 'write'])
+    expect(px.toolNames({ tools: [] })).toBe(null)
+    expect(px.toolNames({ messages: [] })).toBe(null)
+    expect(px.toolNames(null)).toBe(null)
   })
   it("matches a model's name literally", () => {
     const re = new RegExp(`${px.literal('qwen3:8b')} Combwork test`)
@@ -93,6 +100,7 @@ describe('the proxy to another local server (HI-3660)', () => {
       expect(await post(proxy.port, { model: 'gemma4-12b', messages: [] })).toBe(200)
       expect(up.got.map((b) => [b.reasoning_effort, b.max_tokens])).toEqual([['none', 100], ['none', px.OUTPUT_CAP]])
       expect(requests.map((r) => [r.reasoning_effort, r.effortSent, r.effortForwarded])).toEqual([['low', 'low', 'none'], [null, null, 'none']])
+      expect(requests.map((r) => r.tools)).toEqual([null, null])
       expect(requests.map((r) => [r.finish, r.outTokens, r.cappedTo])).toEqual([['stop', 2, null], ['stop', 2, px.OUTPUT_CAP]])
     } finally {
       await proxy.close()
