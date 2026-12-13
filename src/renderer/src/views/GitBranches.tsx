@@ -1090,8 +1090,8 @@ function pushToForm(project: ProjectInfo, info: GitRepoInfo, row?: GitBranchRow)
   const s = info.summary
   const tracked = row?.upstreamRemote && s.remotes.includes(row.upstreamRemote) ? row.upstreamRemote : null
   const first = row ? (tracked ?? (s.remotes.includes('origin') ? 'origin' : (s.remotes[0] ?? ''))) : (s.remotes.find((r) => r !== s.upstream?.remote) ?? s.remotes[0] ?? '')
-  // Each local branch the view lists, the folder's first (its own, even past the view's cap), by name: `branch:<name>`.
-  const names = [...(s.branch ? [s.branch] : []), ...info.branches.map((b) => b.name).filter((n) => n !== s.branch)]
+  // Every local branch, the folder's first, by name (`branch:<name>`): past the rows' cap too (HR1's HI-3646 round 1).
+  const names = [...(s.branch ? [s.branch] : []), ...(info.localNames ?? info.branches.map((b) => b.name)).filter((n) => n !== s.branch)]
   const chosen = row?.name ?? s.branch
   return {
     project,

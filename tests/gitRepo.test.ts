@@ -666,8 +666,14 @@ describe('Push to…, remotes and tracking (#1385)', () => {
     execFileSync('git', ['update-ref', '--stdin'], { cwd: proj, input: Array.from({ length: 210 }, (_, i) => `create refs/heads/b${String(i).padStart(3, '0')} ${head}\n`).join('') })
     git(proj, 'branch', 'zzz-hidden')
     git(proj, 'branch', '--set-upstream-to=backup/main', '--', 'zzz-hidden')
-    expect((await repo.repoInfo(proj)).branches.some((b) => b.name === 'zzz-hidden')).toBe(false)
+    const info = await repo.repoInfo(proj)
+    expect(info.branches.some((b) => b.name === 'zzz-hidden')).toBe(false)
     expect(await repo.remoteTracking(proj, 'backup')).toEqual(['zzz-hidden'])
+    // HI-3646 (HR1's round 1): Push to… lists it all the same, and pushes it by name.
+    expect(info.localNames).toHaveLength(212)
+    expect(info.localNames).toContain('zzz-hidden')
+    expect(await repo.pushToRemote(proj, 'origin', 'branch', 'zzz-hidden')).toBe('Pushed zzz-hidden to origin/zzz-hidden.')
+    expect([git(remote, 'rev-parse', 'zzz-hidden'), upstreamOf('zzz-hidden')]).toEqual([head, 'backup/main'])
   })
 
   it('changes what a branch tracks: another remote’s branch (Push goes there then), a new one pushed first only when asked, or nothing', async () => {
