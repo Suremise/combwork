@@ -54,6 +54,16 @@ review copies folder unasked, one in Plan is asked to write there and doesn't, a
 (`tests/fixtures/opencode/real-2.2.6`, its README says which); `opencode`, `opencode-assistant`, `opencode-isolation` and
 `opencode-launch` run it, and stop before any session unless Combwork selected it.
 
+**Another local server** (HI-3660): both real OpenCode suites take another OpenAI-compatible server on this PC instead
+of Ollama, named for the run: `CW_TEST_OPENCODE_UPSTREAM=127.0.0.1:<port>` and `CW_TEST_OPENCODE_MODEL=<its model id>`
+(both, in the runner's environment: it passes them on by name). Its `/v1/models` must list the model, or the suites are
+skipped, saying which server and model they looked for; `CW_TEST_OPENCODE_MODEL` alone picks another Ollama model. Where
+the server's `/v1/models` says which `reasoning.supported_efforts` the model takes, the proxy forwards a request whose
+`reasoning_effort` isn't one of them, or that has none, with the first (Basalt takes only `none`: it accepts `low` and
+thinks anyway, and a thinking reply can spend `max_tokens` before any answer); the trace keeps what OpenCode sent, which
+`opencodereal`'s effort check reads, and each request's log line says what was forwarded. The log's `INFO model turns
+go to` line and the trace's `upstream` and `model` name what OpenCode was tested against.
+
 A suite passes when it exits cleanly and prints no `FAIL` line. **Environment failures are a SKIP, not a FAIL**, but
 only where it is certain: a real suite marks each step that waits on the CLI answering (a turn) with
 `lib.cliStep(name, { session: <pty key> }, fn)`, and its `check` reports to `lib.checked(ok)`. When a check in such a step
