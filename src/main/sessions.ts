@@ -36,7 +36,7 @@ import { addedDirAsks, copiesDirOf, grantsCopies } from './copies'
 import { agentWorkflowRole, inWorkflow, launchWorkflow, reviewsWork, type LaunchWorkflow } from '../shared/workflow/roles'
 import { agentLaunchSettings, agentProvider, autoProviderPending, canSwitchModeLive, extraArgsProblem, isProviderEnabled, modeAllowed, permissionLabel, providerDescriptor, providerSettings, splitArgs, tasksWillWake, providerSwitchOn } from '../shared/providers'
 import { isCliOwnMode, modeInEffect } from '../shared/cliOwnMode'
-import { accountInfo, dialectModelId, modelIdName, modelSwitched, resolvedModel } from '../shared/models'
+import { accountInfo, catalogIdOfName, dialectModelId, modelIdName, modelSwitched, resolvedModel } from '../shared/models'
 import type {
   AutoCompactSetting,
   AgentDef,
@@ -209,6 +209,7 @@ const BUSY: ReadonlySet<SessionStatus> = new Set<SessionStatus>(['starting', 'wo
 const M = {
   cantResume: msg({ id: 'session.start.cantResume', defaultMessage: "{provider} can't resume a conversation: start a new one instead.", description: 'Starting an agent on a conversation failed (HI-3196): its CLI runs from a description that has no way to resume. {provider} is its name.' }),
   modelSwitchTitle: msg({ id: 'session.model.switchedTitle', defaultMessage: '{agent} runs another model', description: "A notice's title (HI-2609): an agent's coding agent now runs another model than Combwork started it with (its connection's). {agent} is the agent." }),
+  modelSwitchNotOffered: msg({ id: 'session.model.switchedNotOffered', defaultMessage: "{launched} isn't offered by this account: {cli} runs {running} instead. Choose another model for its connection in Agent Settings.", description: "The notice that an agent runs another model (HI-3655) because the model its connection gave it ({launched}) isn't one the account offers any more, so its coding agent ({cli}, e.g. Antigravity CLI) runs its own default ({running}). Both are model names (\"Gemini 4 Hydrogen (High)\"). Agent Settings is a dialog's name." }),
   modelSwitch: msg({ id: 'session.model.switched', defaultMessage: "{cli} now runs {running}, not {launched}, which its connection gave it. Restart the agent to go back to {launched}.", description: "The notice that an agent runs another model (HI-2609): its coding agent ({cli}, e.g. Codex) changed model by itself or at a prompt of its own. {running} and {launched} are model names (\"GPT-6 Luna\"); its connection is the account Combwork started it on." }),
   assistantCliOwn: msg({ id: 'session.mode.assistantCliOwn', defaultMessage: "The Assistant can't use the CLI's own setting: its Control setting relies on knowing the mode it runs in. Choose one of the CLI's modes.", description: "Switching the Combwork Assistant to the permission choice \"The CLI's own setting\" is refused. Control is the name of an Assistant setting." }),
   connectionFallbackTitle: msg({ id: 'session.connection.fallbackTitle', defaultMessage: '{agent} runs on another connection', description: "A notice's title (HI-2108): an agent started on another connection than its own (its own is off in this workspace, or was removed). {agent} is the agent." }),
@@ -7129,12 +7130,16 @@ class SessionManager {
    */
   private modelSwitchOf(l: LiveSession, d: LiveDetails): LiveSessionState['modelSwitch'] {
     const st = l.state
-    if (!d.modelId || st.launchedConnection?.server) return st.modelSwitch
+    if (st.launchedConnection?.server) return st.modelSwitch
+    const info = this.launchedInfo(st)
+    // A CLI that names its model only by its display name (HI-3655: agy's status line): its id by the catalogue's label.
+    const running = d.modelId ?? catalogIdOfName(info, d.modelName)
+    if (!running) return st.modelSwitch
     if (d.modelAt && Date.parse(d.modelAt) < Date.parse(st.startedAt)) return st.modelSwitch
-    const s = modelSwitched(st.provider, st.launchedWith, d.modelId, this.launchedInfo(st))
+    const s = modelSwitched(st.provider, st.launchedWith, running, info)
     if (!s) return undefined
     const was = st.modelSwitch
-    return was && was.launched === s.launched && was.running === s.running ? was : { ...s, since: new Date().toISOString() }
+    return was && was.launched === s.launched && was.running === s.running && was.notOffered === s.notOffered ? was : { ...s, since: new Date().toISOString() }
   }
 
   /**
@@ -7149,7 +7154,7 @@ class SessionManager {
     l.modelSwitchTold = true
     const info = this.launchedInfo(st)
     const values = { agent: label, cli: l.adapter.descriptor.name, launched: modelIdName(st.provider, s.launched, info), running: modelIdName(st.provider, s.running, info) }
-    toast('warning', tr(M.modelSwitchTitle, values), tr(M.modelSwitch, values), undefined, st.projectPath, agentTarget(st.projectPath, st.agentId, label))
+    toast('warning', tr(M.modelSwitchTitle, values), tr(s.notOffered ? M.modelSwitchNotOffered : M.modelSwitch, values), undefined, st.projectPath, agentTarget(st.projectPath, st.agentId, label))
   }
 
   // -------------------------------------------------------------------------

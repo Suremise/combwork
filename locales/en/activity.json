@@ -303,6 +303,10 @@
     "defaultMessage": "Map",
     "description": "A toggle above the Activity tab: show its map (a honeycomb of what agents do)."
   },
+  "activity.modelNotOffered.tip": {
+    "defaultMessage": "Its connection's model isn't offered by this account, so its coding agent runs another in its place. Choose another model for its connection in Agent Settings: a restart wouldn't bring it back.",
+    "description": "Tooltip on the \"Model changed\" row in the Activity tab (HI-3655), when the model Combwork started the agent with is not one its account offers any more. Its connection is the account Combwork started the agent on; Agent Settings is a dialog's name."
+  },
   "activity.modelSwitch": {
     "defaultMessage": "Model changed: {launched} → {running}",
     "description": "In the Activity tab, under Now (HI-2609): the agent runs another model ({running}) than Combwork started it with ({launched}), its connection's. Both are model names (\"GPT-6 Astra\"); keep the arrow."

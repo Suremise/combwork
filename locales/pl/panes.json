@@ -266,5 +266,6 @@
   "panes.watchCell.agents": "koniec pracy: {agents}",
   "panes.watchCell.cardsInto": "{cards} → {column}",
   "panes.worktree.toMerge": "Do scalenia: {work}",
-  "panes.footer.modelSwitched": "Uruchomiony z {launched}, modelem swojego połączenia; {provider} używa teraz {running}. Uruchom agenta ponownie, aby wrócić do {launched}."
+  "panes.footer.modelSwitched": "Uruchomiony z {launched}, modelem swojego połączenia; {provider} używa teraz {running}. Uruchom agenta ponownie, aby wrócić do {launched}.",
+  "panes.footer.modelNotOffered": "To konto nie oferuje {launched}: {provider} używa zamiast niego {running}. Wybierz inny model dla jego połączenia w Ustawieniach agenta."
 }

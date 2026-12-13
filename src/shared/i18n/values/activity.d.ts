@@ -77,6 +77,7 @@ interface CombworkMessageValues {
   'activity.map.toggleContext': undefined
   'activity.map.toggleFeed': undefined
   'activity.map.toggleMap': undefined
+  'activity.modelNotOffered.tip': undefined
   'activity.modelSwitch': { launched: string | number; running: string | number }
   'activity.modelSwitch.tip': undefined
   'activity.noPrompt': undefined

@@ -77,6 +77,7 @@
   "activity.map.toggleMap": "マップ",
   "activity.modelSwitch": "モデル変更：{launched} → {running}",
   "activity.modelSwitch.tip": "コーディングエージェントが自分で、または独自の質問でモデルを変更しました。別のモデルで動いている間表示されます。接続のモデルに戻すにはエージェントを再起動してください。",
+  "activity.modelNotOffered.tip": "接続のモデルがこのアカウントでは提供されていないため、コーディングエージェントは代わりに別のモデルを使っています。「エージェント設定」で接続に別のモデルを選んでください。再起動しても元には戻りません。",
   "activity.noPrompt": "（プロンプトのテキストなし）",
   "activity.notEnded": "{why, select, notOwn {{label}はもうこのエージェントのプロセスではありません。何も終了していません。} cli {{label}はエージェントのCLIです。終了するには「停止」を使ってください。} other {{label}を終了できませんでした。まだ実行中の可能性があります。}}",
   "activity.notRunning": "実行していません",

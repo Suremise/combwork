@@ -3,7 +3,9 @@
 // agents on the PC's one sign-in at once, each on a connection of its own with another model. Each launch runs in that
 // folder in a private profile of its own; its trusted folder, rules file, hooks and transcript all name the path as it
 // is; an edit there is seen by Combwork's file lock; the two never share a profile, a conversation or a model, and each
-// one's status line, transcript and usage are its own. Dev build, throwaway profile and workspace.
+// one's status line, transcript and usage are its own. A third agent on a model its account doesn't list runs agy's
+// default (HI-3655): marked as on another model, not offered by the account (its footer, Agent Settings and its
+// connection's model list). Dev build, throwaway profile and workspace.
 const lib = require('./lib.cjs')
 const fs = require('fs')
 const path = require('path')
@@ -112,7 +114,8 @@ const same = (a, b) => String(a ?? '').toLowerCase() === String(b ?? '').toLower
     const d = await Promise.all([one, two].map((a) => live(a.id)))
     return d.every((x) => x?.modelName) ? d : null
   }, HUNG_MS)
-  check('…and its status line its own model', !!details && details[0].modelName === 'gemini-3.8-flash-high' && details[1].modelName === 'gemini-3.8-flash-low', JSON.stringify(details?.map((d) => d?.modelName)))
+  // agy names the model it runs by its display name only (HI-3655): `agy models`' names, each its own model, no switch.
+  check('…and its status line its own model, by its name', !!details && details[0].modelName === 'Gemini 3.8 Flash (High)' && details[1].modelName === 'Gemini 3.8 Flash (Low)' && !details[0].modelSwitch && !details[1].modelSwitch, JSON.stringify(details?.map((d) => d && { name: d.modelName, switch: d.modelSwitch })))
 
   // --- Hooks name the folder as it is, and an edit there is the agent's: another agent's lock on the file refuses it.
   const hooks = entries('hook').filter((h) => h.payload.conversationId === convs?.[0])
@@ -125,8 +128,46 @@ const same = (a, b) => String(a ?? '').toLowerCase() === String(b ?? '').toLower
   check("…Gem One's edit of the file it holds is refused (Combwork's lock, by the path as it is)", !!denied && /notes\.txt/.test(String(denied.reply.reason ?? '')), JSON.stringify(denied?.reply))
   await say(two.id, 'n')
 
-  for (const a of [one, two]) await inv('session:stop', proj, a.id)
-  await until(async () => !(await live(one.id)) && !(await live(two.id)), HUNG_MS)
+  // --- A model its account no longer offers (HI-3655): agy runs its default for a --model `agy models` doesn't list. The
+  // agent is marked as on another model, not offered, and the user told to choose another for its connection.
+  const old = await lib.addAgent(inv, proj, { name: 'Gem Old', provider: 'antigravity', model: 'gemini-3.5-retired-low' })
+  await inv('session:start', proj, { agentId: old.id })
+  const notOffered = await until(async () => (await live(old.id))?.modelSwitch?.notOffered ? (await live(old.id)).modelSwitch : null, HUNG_MS)
+  check('an agent on a model its account no longer lists: marked as running agy’s default, not offered', notOffered?.launched === 'gemini-3.5-retired-low' && notOffered?.running === 'gemini-3.8-flash-low', JSON.stringify((await live(old.id))?.modelSwitch ?? null))
+  check('…the others, on listed models, not', !(await live(one.id))?.modelSwitch && !(await live(two.id))?.modelSwitch)
+  await lib.showAgent(page, 'Gem Old', HUNG_MS)
+  const marked = page.locator('.foot-model[data-switched="yes"]')
+  check('…its footer marks the model', !!(await until(async () => (await marked.count()) === 1, HUNG_MS)), String(await marked.count()))
+  const want = (t) => /Gemini 3\.5 Retired Low isn't offered by this account: Antigravity runs Gemini 3\.8 Flash \(Low\) instead\. Choose another model for its connection/.test(t)
+  const tip = (await marked.count()) === 1 ? await lib.hoverTip(page, marked, want, HUNG_MS) : ''
+  check('…whose hover says the account does not offer it, and to choose another (no restart advice)', want(tip) && !/Restart/.test(tip), tip)
+  await page.mouse.move(5, 5)
+  // Agent Settings (a click on the footer's model) says it too.
+  if ((await marked.count()) === 1) await marked.click()
+  const note = page.locator('.modal .detail', { hasText: "isn't offered by this account" })
+  check('…and Agent Settings says it', !!(await until(async () => (await note.count()) === 1, HUNG_MS)), (await page.locator('.modal .detail').allInnerTexts().catch(() => [])).join(' | '))
+  await page.screenshot({ path: path.join(lib.WORK, 'antigravity-windows-notoffered.png') })
+  await page.keyboard.press('Escape')
+  await until(async () => (await page.locator('.modal').count()) === 0, HUNG_MS)
+  // Its connection's dialog marks the model under the picker, kept as chosen.
+  await page.keyboard.press('Control+,')
+  await page.locator('.settings-nav .row[data-section="accounts"]').click()
+  const row = page.locator(`[data-connection="${old.connection}"]`)
+  await row.waitFor({ timeout: HUNG_MS })
+  await row.locator('[data-action="connection-menu"]').click()
+  await page.locator('.menu .menu-item', { hasText: 'Edit…' }).first().click()
+  const form = page.locator('[data-connection-form]')
+  await form.waitFor({ timeout: HUNG_MS })
+  const line = form.locator('[data-not-offered]')
+  check("its connection's model list marks it not offered by this account", !!(await until(async () => (await line.count()) === 1, HUNG_MS)) && /Not offered by this account: Antigravity runs its own default model instead/.test(await line.innerText()), await form.innerText().catch(() => ''))
+  // A model the account lists: no such line.
+  await form.locator('select').first().selectOption('gemini-3.8-flash-low')
+  check('…and not once a listed model is chosen', !!(await until(async () => (await line.count()) === 0, HUNG_MS)))
+  await page.screenshot({ path: path.join(lib.WORK, 'antigravity-windows-picker.png') })
+  await page.keyboard.press('Escape')
+
+  for (const a of [one, two, old]) await inv('session:stop', proj, a.id)
+  await until(async () => !(await live(one.id)) && !(await live(two.id)) && !(await live(old.id)), HUNG_MS)
   await app.close()
   console.log(failed ? `${failed} check(s) failed` : 'all checks passed')
   process.exit(failed ? 1 : 0)

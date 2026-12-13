@@ -145,6 +145,8 @@ export const ANTIGRAVITY_DESCRIPTOR: ProviderDescriptor = {
   modelGroups: ANTIGRAVITY_MODEL_GROUPS,
   modelPlaceholder: 'Model ID, e.g. gemini-3.8-flash-medium', // i18n-ignore: English (text.modelPlaceholder is the window's)
   capabilities: {
+    // agy models lists every model the account runs: any other runs as agy's default (HI-3655, 1.5.30).
+    models: { catalogComplete: true },
     terminal: {
       imagePaste: false,
       attachments: ['text'],
