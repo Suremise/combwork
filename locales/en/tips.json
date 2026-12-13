@@ -1132,7 +1132,7 @@
     "description": "A tip's title."
   },
   "tips.gitRemotes.text": {
-    "defaultMessage": "Version Control → Branches & remotes: Push to… sends this branch, or every branch and tag, to any remote without changing what the branch tracks. A remote can be renamed or removed there, and a branch's Track… chooses what Pull and Push use.",
+    "defaultMessage": "Version Control → Branches & remotes: Push to… sends any branch, or every branch and tag, to any remote without changing what a branch tracks; a branch's own Push opens it for that branch. A branch's Track… chooses what Pull and Push use.",
     "description": "A tip. Names of Combwork's menus, views, settings and commands: keep them as Combwork shows them."
   },
   "tips.gitRemotes.title": {

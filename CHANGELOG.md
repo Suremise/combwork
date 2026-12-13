@@ -1,5 +1,11 @@
 # Release Notes
 
+## Unreleased
+
+### Added
+
+- **Push any local branch from Branches & remotes** (HI-3646). **Push to…** now lists your local branches, the folder's own chosen by default, besides **All branches and tags**, and each branch in **Branches** with commits to push, or tracking nothing, has a **Push** button that opens it with that branch and the remote it tracks chosen. A release branch can be pushed from the window while the folder stays on `main`, without pushing every other branch too. As before, a push is never forced and never changes what a branch tracks.
+
 ## 1.8.0 — 2026-12-01
 
 ### Fixed

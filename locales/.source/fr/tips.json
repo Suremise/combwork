@@ -282,7 +282,7 @@
   "tips.gitHistory.title": "See the history of any branch",
   "tips.gitInit.text": "A project without git? Its Version Control tab's Initialise repository… makes it one on main, keeps .combwork out, adds a starter .gitignore if you like and makes the first commit, so agents can work in worktrees at once.",
   "tips.gitInit.title": "Make a project a git repository in one click",
-  "tips.gitRemotes.text": "Version Control → Branches & remotes: Push to… sends this branch, or every branch and tag, to any remote without changing what the branch tracks. A remote can be renamed or removed there, and a branch's Track… chooses what Pull and Push use.",
+  "tips.gitRemotes.text": "Version Control → Branches & remotes: Push to… sends any branch, or every branch and tag, to any remote without changing what a branch tracks; a branch's own Push opens it for that branch. A branch's Track… chooses what Pull and Push use.",
   "tips.gitRemotes.title": "Push to a backup remote",
   "tips.gitSigning.text": "Version Control → Branches & remotes → Signing shows how your repository signs commits and whether it can sign with nobody there. If it would ask for a passphrase, it says how to set it up so the merge queue’s signed merges go ahead unattended.",
   "tips.gitSigning.title": "Signed merges without waiting",

@@ -262,7 +262,7 @@
   "tips.gitHistory.title": "Den Verlauf jedes Branches ansehen",
   "tips.gitInit.text": "Ein Projekt ohne Git? „Repository initialisieren…“ im Tab „Versionsverwaltung“ macht daraus ein Repository auf main, hält .combwork heraus, legt auf Wunsch eine erste .gitignore an und erstellt den ersten Commit, damit Agenten sofort in Worktrees arbeiten können.",
   "tips.gitInit.title": "Ein Projekt mit einem Klick zum Git-Repository machen",
-  "tips.gitRemotes.text": "Versionsverwaltung → Branches & Remotes: „Push nach…“ schickt diesen Branch oder alle Branches und Tags an ein beliebiges Remote, ohne zu ändern, was der Branch verfolgt. Dort lässt sich ein Remote auch umbenennen oder entfernen, und „Verfolgen“ eines Branches legt fest, was Pull und Push verwenden.",
+  "tips.gitRemotes.text": "Versionsverwaltung → Branches & Remotes: „Push nach…“ schickt einen beliebigen Branch oder alle Branches und Tags an ein beliebiges Remote, ohne zu ändern, was ein Branch verfolgt; der Push-Button eines Branches öffnet es für diesen Branch. „Verfolgen“ eines Branches legt fest, was Pull und Push verwenden.",
   "tips.gitRemotes.title": "Auf ein Backup-Remote pushen",
   "tips.gitSigning.text": "Versionsverwaltung → Branches & Remotes → Signieren zeigt, wie dein Repository Commits signiert und ob es ohne Anwesende signieren kann. Würde es nach einer Passphrase fragen, steht dort, wie du es einrichtest, damit die signierten Merges der Merge-Warteschlange unbeaufsichtigt weiterlaufen.",
   "tips.gitSigning.title": "Signierte Merges ohne Warten",

@@ -632,6 +632,32 @@ describe('Push to…, remotes and tracking (#1385)', () => {
     await expect(repo.pushToRemote(proj, 'backup', 'branch', 'gone')).rejects.toThrow("There's no branch gone.")
   })
 
+  it('pushes a branch that isn’t checked out to the remote it tracks, as a release branch is (HI-3646), never forced', async () => {
+    // 1.8.0 tracks origin/1.8.0 and has a commit to push; the folder stays on main.
+    git(proj, 'checkout', '-q', '-b', '1.8.0')
+    git(proj, 'push', '-q', '-u', 'origin', '1.8.0')
+    commit(proj, 'release.txt')
+    git(proj, 'checkout', '-q', 'main')
+    commit(proj, 'main-only.txt')
+    const mainThere = git(remote, 'rev-parse', 'main')
+    expect((await repo.repoInfo(proj)).branches.find((b) => b.name === '1.8.0')).toMatchObject({ current: false, upstream: 'origin/1.8.0', upstreamRemote: 'origin', ahead: 1 })
+    expect(await repo.pushToRemote(proj, 'origin', 'branch', '1.8.0')).toBe('Pushed 1.8.0 to origin/1.8.0.')
+    expect(git(remote, 'rev-parse', '1.8.0')).toBe(git(proj, 'rev-parse', '1.8.0'))
+    // Only that branch: main's own commit stays here; the folder, and what each branch tracks, as they were.
+    expect([git(remote, 'rev-parse', 'main'), git(proj, 'branch', '--show-current'), upstreamOf('1.8.0'), upstreamOf('main')]).toEqual([mainThere, 'main', 'origin/1.8.0', 'origin/main'])
+    // Someone else pushed to origin's 1.8.0 meanwhile: refused as Push to… refuses, never forced over theirs.
+    const elsewhere = join(outer, 'elsewhere-1.8.0')
+    execFileSync('git', ['clone', '-q', '-b', '1.8.0', remote, elsewhere])
+    commit(elsewhere, 'theirs.txt')
+    git(elsewhere, 'push', '-q', 'origin', '1.8.0')
+    const theirs = git(remote, 'rev-parse', '1.8.0')
+    git(proj, 'checkout', '-q', '1.8.0')
+    commit(proj, 'mine.txt')
+    git(proj, 'checkout', '-q', 'main')
+    await expect(repo.pushToRemote(proj, 'origin', 'branch', '1.8.0')).rejects.toThrow(/origin\/1\.8\.0 has commits 1\.8\.0 hasn't, so the push was refused \(Combwork never forces a push\)\. Pull first/)
+    expect(git(remote, 'rev-parse', '1.8.0')).toBe(theirs)
+  })
+
   it('lists every branch tracking a remote, past the view’s cap of branches shown', async () => {
     addBackup()
     await repo.pushToRemote(proj, 'backup', 'branch')

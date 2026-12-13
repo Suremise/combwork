@@ -262,7 +262,7 @@
   "tips.gitHistory.title": "Voir l’historique de n’importe quelle branche",
   "tips.gitInit.text": "Un projet sans git ? Initialiser le dépôt…, dans son onglet Gestion de versions, en fait un dépôt sur main, garde .combwork en dehors, ajoute un .gitignore de départ si tu veux et fait le premier commit, pour que les agents puissent tout de suite travailler dans des worktrees.",
   "tips.gitInit.title": "Faire d’un projet un dépôt git en un clic",
-  "tips.gitRemotes.text": "Gestion de versions → Branches et dépôts distants : Push vers… envoie cette branche, ou toutes les branches et tous les tags, vers n’importe quel dépôt distant sans changer ce que suit la branche. On peut aussi y renommer ou supprimer un dépôt distant, et Suivre d’une branche choisit ce qu’utilisent Pull et Push.",
+  "tips.gitRemotes.text": "Gestion de versions → Branches et dépôts distants : Push vers… envoie n’importe quelle branche, ou toutes les branches et tous les tags, vers n’importe quel dépôt distant sans changer ce que suivent les branches ; le bouton Push d’une branche l’ouvre pour cette branche. Suivre d’une branche choisit ce qu’utilisent Pull et Push.",
   "tips.gitRemotes.title": "Faire un push vers un dépôt distant de sauvegarde",
   "tips.gitSigning.text": "Gestion de versions → Branches et dépôts distants → Signature montre comment ton dépôt signe les commits et s’il peut signer sans personne présente. S’il demanderait une phrase secrète, la section explique comment le configurer pour que les fusions signées de la file de fusion se poursuivent sans surveillance.",
   "tips.gitSigning.title": "Des fusions signées sans attendre",
