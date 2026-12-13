@@ -233,6 +233,14 @@ const namingCopies = () => {
         if (s?.status === 'waiting') {
           if (!fs.existsSync(built)) askedBeforeEdit = true
           asked++
+          // Copilot 1.0.125 takes no answer to a command longer than its dialog until it has been scrolled to the end
+          // ("↓ 3 more lines below · pgdn/space to view before approving", HI-3652): Page Down until all of it is shown.
+          const tail = async () => lib.plainText((await inv('pty:buffer', key).catch(() => '')) ?? '').slice(-1500)
+          for (let i = 0; i < 10 && /more lines? below/.test(await tail()); i++) {
+            const before = await tail()
+            await inv('pty:write', key, '\x1b[6~')
+            await lib.until(async () => (await tail()) !== before || null, lib.timing('hang.ui'), 200)
+          }
           await inv('pty:write', key, '\r')
           await lib.until(async () => (await live(r.def.id))?.status !== 'waiting', lib.timing('hang.ui'), 500)
         }
