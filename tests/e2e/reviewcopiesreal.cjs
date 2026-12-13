@@ -211,7 +211,9 @@ const namingCopies = () => {
           ? `write ${built} built then shell Set-Location '${folder}'; node test.js then say done`
           : // The card named, its review said to be started already (HI-2669): the start review's reply doesn't name it, and a
             // reviewer left to find it guessed the example key in Combwork's guidance (AM-12) to start it again.
-            `Your review of card ${r.cardKey} has started already: don't start it again. Combwork's reply: "${said}" Work only in that copy (outside your own folder; you may use it). First create the file build.txt there containing the word built, with your file tools. Then run "node test.js" in the copy. Reply done.`
+            // The copy's folder is named again on its own (HI-3652): Codex once dropped its last part from the reply's
+            // "Review in <folder> at <rev>:" and worked in the copies folder itself.
+            `Your review of card ${r.cardKey} has started already: don't start it again. Combwork's reply: "${said}" Work only in that copy, the folder ${folder} (outside your own folder; you may use it). First create the file build.txt there containing the word built, with your file tools. Then run "node test.js" in the copy. Reply done.`
       // Its turn waits on the real CLI answering: an environment failure in its session meanwhile is a SKIP (lib.cliStep).
       let asked = 0
       let askedBeforeEdit = false
