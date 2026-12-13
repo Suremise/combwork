@@ -144,11 +144,11 @@ const same = (a, b) => String(a ?? '').toLowerCase() === String(b ?? '').toLower
   await page.mouse.move(5, 5)
   // Agent Settings (a click on the footer's model) says it too.
   if ((await marked.count()) === 1) await marked.click()
-  const note = page.locator('.modal .detail', { hasText: "isn't offered by this account" })
-  check('…and Agent Settings says it', !!(await until(async () => (await note.count()) === 1, HUNG_MS)), (await page.locator('.modal .detail').allInnerTexts().catch(() => [])).join(' | '))
+  const note = page.locator('.dialog .detail', { hasText: "isn't offered by this account" })
+  check('…and Agent Settings says it', !!(await until(async () => (await note.count()) === 1, HUNG_MS)), (await page.locator('.dialog .detail').allInnerTexts().catch(() => [])).join(' | '))
   await page.screenshot({ path: path.join(lib.WORK, 'antigravity-windows-notoffered.png') })
   await page.keyboard.press('Escape')
-  await until(async () => (await page.locator('.modal').count()) === 0, HUNG_MS)
+  await until(async () => (await page.locator('.dialog').count()) === 0, HUNG_MS)
   // Its connection's dialog marks the model under the picker, kept as chosen.
   await page.keyboard.press('Control+,')
   await page.locator('.settings-nav .row[data-section="accounts"]').click()
