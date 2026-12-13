@@ -1,6 +1,6 @@
 # Release Notes
 
-## Unreleased
+## 1.8.1 — 2026-12-13
 
 ### Fixed
 
