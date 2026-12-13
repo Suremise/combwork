@@ -1,4 +1,4 @@
-import { FIXTURES as FIX, withValues, outagePatternId, overrideId, rightClickToCliId, drawnWaitId, outageCheckUrlId, type AdvancedSource, type AdvancedSample } from '../../advancedDef'
+import { FIXTURES as FIX, withValues, outagePatternId, overrideId, rightClickToCliId, drawnWaitId, drawnSettleId, outageCheckUrlId, type AdvancedSource, type AdvancedSample } from '../../advancedDef'
 import { msg } from '../../i18n/msg'
 
 /** A recording of it taking Combwork's hooks (configured with the default timeouts) and sending them. */
@@ -496,6 +496,19 @@ export const ADVANCED: readonly AdvancedSource[] = [
     unit: 's',
     applies: 'now',
     samples: [{ from: `${FIX}/advanced/drawn-codex-0.163.0.txt`, version: '0.163.0', text: '› [CW] New in your inbox: 1 message (m1). Call cw_inbox to read it.', shows: "Codex showing a line Combwork typed in its prompt, before Enter: what Combwork waits to see (the doorbell's text since HI-2463; the screen recorded with 0.163.0 had Combwork's)" }] // i18n-ignore: a CLI's recorded text (#367)
+  },
+  {
+    id: drawnSettleId('codex'),
+    group: 'codex',
+    title: msg({ id: 'settings.advanced.codex.prompt.drawnSettleMs.title', defaultMessage: 'Typed line: pause once drawn', description: "An advanced setting's title (Settings → Advanced), listed under its CLI or Combwork." }),
+    desc: msg({ id: 'settings.advanced.codex.prompt.drawnSettleMs.desc', defaultMessage: "How long Combwork waits after Codex, busy when Combwork typed a line, shows that line in its prompt, before pressing Enter. Codex takes an Enter that comes just after it read the line as a new line rather than sending it; too short, the line stays in Codex's prompt until Combwork presses Enter again later.", description: 'What the advanced setting "Typed line: pause once drawn" is for, and what goes wrong when it is wrong (Settings → Advanced). Its unit is milliseconds.' }),
+    kind: 'number',
+    default: 300,
+    min: 0,
+    max: 5000,
+    unit: 'ms',
+    applies: 'now',
+    samples: [{ from: `${FIX}/advanced/paste-window-codex-0.177.4.txt`, version: '0.177.4', text: 'const PASTE_ENTER_SUPPRESS_WINDOW: Duration = Duration::from_millis(120);', shows: "Codex's window after a burst of input in which it takes Enter as a new line (its source), which 0.177.4 keeps after it draws the burst; HI-3654's runs: a doorbell typed while Codex was busy was drawn, and the Enter right after it didn't send it" }] // i18n-ignore: a CLI's recorded text (#367)
   },
   // A line break in a prompt Combwork types into Codex (HI-1327): a key its input box takes as a new line, or a space.
   {

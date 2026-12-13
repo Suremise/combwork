@@ -2101,6 +2101,7 @@ export function advancedText(def: AdvancedDef, v: unknown): string {
 /** A number's unit as Settings shows it, by the unit's id. */
 const UNITS: Record<string, Msg> = {
   s: msg({ id: 'settings.advanced.unit.seconds', defaultMessage: '{n, number} s', description: 'An advanced setting\'s value in seconds, short: "300 s". {n} is the number.' }),
+  ms: msg({ id: 'settings.advanced.unit.milliseconds', defaultMessage: '{n, number} ms', description: 'An advanced setting\'s value in milliseconds, short: "300 ms". {n} is the number.' }),
   lanes: msg({ id: 'settings.advanced.unit.lanes', defaultMessage: '{n, plural, one {# lane} other {# lanes}}', description: "An advanced setting's value: a number of card-loop lanes the Progress panel shows." }),
   agents: msg({ id: 'settings.advanced.unit.agents', defaultMessage: '{n, plural, one {# agent} other {# agents}}', description: "An advanced setting's value: a number of agents." }),
   min: msg({ id: 'settings.advanced.unit.minutes', defaultMessage: '{n, number} min', description: 'An advanced setting\'s value in minutes, short: "10 min". {n} is the number.' }),
@@ -2113,6 +2114,7 @@ const UNITS: Record<string, Msg> = {
 /** A number's unit on its own, beside its box in Settings → Advanced ("s"): the unit of the values UNITS writes. */
 const UNIT_LABELS: Record<string, Msg> = {
   s: msg({ id: 'settings.advanced.unitLabel.seconds', defaultMessage: 's', description: 'Beside the box of an advanced setting given in seconds (Settings → Advanced): the unit, short, as in "300 s".' }),
+  ms: msg({ id: 'settings.advanced.unitLabel.milliseconds', defaultMessage: 'ms', description: 'Beside the box of an advanced setting given in milliseconds (Settings → Advanced): the unit, short, as in "300 ms".' }),
   lanes: msg({ id: 'settings.advanced.unitLabel.lanes', defaultMessage: 'lanes', description: 'Beside the box of an advanced setting that is a number of card-loop lanes the Progress panel shows (Settings → Advanced).' }),
   agents: msg({ id: 'settings.advanced.unitLabel.agents', defaultMessage: 'agents', description: 'Beside the box of an advanced setting that is a number of agents (Settings → Advanced).' }),
   min: msg({ id: 'settings.advanced.unitLabel.minutes', defaultMessage: 'min', description: 'Beside the box of an advanced setting given in minutes (Settings → Advanced): the unit, short, as in "10 min".' }),
