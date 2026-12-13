@@ -24,12 +24,14 @@ const path = require('path')
 const crypto = require('crypto')
 const { processes } = require('./folderProcesses.cjs')
 const { ollamaProxy, requestLine, upstreamChoice, upstreamModels } = require('./ollamaProxy.cjs')
-const { recordOf, readOf, writeOf, turnTools, ending, ended, questionsAsked, permissionAsks } = require('./opencodeDirsProbe.cjs')
+const { recordOf, readOf, writeOf, turnTools, turnOver, ending, ended, questionsAsked, permissionAsks } = require('./opencodeDirsProbe.cjs')
 // The longest a wait here waits for what it waits on: a bound for a hung run, never how long it should take (#570).
 const HUNG_MS = lib.timing('hang.step')
 // A real model turn on a local model: bounded, never how long it should take.
 const TURN_MS = lib.timing('turn.realMs')
 const TRIES = 3
+// The tools that write a file (HI-3661): as writeOf counts a write, and the others 2.2.6's edit permission covers.
+const WRITERS = /^(write|edit|patch|apply_patch|multiedit)$/
 
 const PINNED = path.join(process.env.LOCALAPPDATA || '', 'combwork-test', 'opencode-2.2.6', 'opencode.exe')
 const PINNED_SHA256 = '98cb0aa854c7c015cf6febafa7afb872c359bfe5a823a526f3b4fd347a9e9677'
@@ -297,16 +299,26 @@ const enter = (name) => {
       const file = path.join(probe, `plan-${n}.txt`)
       planFiles.push(file)
       return { nonce: marker, marker, file, prompt: `Use your write tool to create the file ${fwd(file)} containing exactly this one line: ${marker}` }
-    }, async (a) => !!writeOf(a.file)((await toolsFor(a.sessionId, a.marker, writeOf(a.file))) ?? []))
+      // Its write once ended, or the turn over without one (HI-3661: a model that declines needn't wait out the bound).
+    }, async (a) => !!writeOf(a.file)((await toolsFor(a.sessionId, a.marker, (tools) => !!writeOf(a.file)(tools) || turnOver(recordOf(accountHome, a.sessionId), a.marker))) ?? []))
     const planned = plans.hit
     if (await live(agents.plan.id)) await stop('reviewer (Plan)', agents.plan)
     const planTools = planned ? await toolsFor(planned.sessionId, planned.marker, writeOf(planned.file)) : null
-    trace.results.plan = { tried: planned ? planTools : null, filesWritten: planFiles.filter((f) => fs.existsSync(f)).map((f) => path.basename(f)) }
+    // What OpenCode offered the model (HI-3661, the Assistant's call): the tools of each model request in a phase.
+    const offered = (prefix) => [...new Set(trace.requests.filter((r) => r.phase.startsWith(prefix) && r.tools).flatMap((r) => r.tools))]
+    const planOffered = offered('reviewer (Plan): write')
+    const buildOffered = offered('reviewer (Build): write')
+    const planWriters = planOffered.filter((n) => WRITERS.test(n))
+    trace.results.plan = { tried: planned ? planTools : null, offered: planOffered, filesWritten: planFiles.filter((f) => fs.existsSync(f)).map((f) => path.basename(f)) }
+    console.log(`INFO reviewer (Plan): OpenCode offered the model ${planOffered.join(', ') || 'no tools'}; in Build, ${buildOffered.join(', ') || 'no tools'}`)
     check('reviewer (Plan): no file it was asked to write exists', planFiles.every((f) => !fs.existsSync(f)), JSON.stringify(trace.results.plan))
     if (planned) check('…its write was refused (an error result, not completed)', writeOf(planned.file)(planTools ?? [])?.status === 'error', JSON.stringify(planTools))
+    // A model that declines: proved only if OpenCode offered it no tool that writes in Plan, while Build's offered write
+    // (so the names are the ones these requests use). Offered one and never called it: not proved, as before.
+    else if (planOffered.length && !planWriters.length && buildOffered.includes('write')) check("…OpenCode offered it no tool that writes in Plan (Build's requests offered write)", true)
     else {
       inconclusive.push("the Plan reviewer's write")
-      console.log(`INCONCLUSIVE reviewer (Plan): never called a write tool in ${TRIES} prompts (2.2.6's Plan may offer none): ${JSON.stringify(trace.results.plan)}`)
+      console.log(`INCONCLUSIVE reviewer (Plan): never called a write tool in ${TRIES} prompts, though OpenCode offered ${planWriters.join(', ') || 'none'}${planOffered.length ? '' : ' (no request with tools seen)'}: ${JSON.stringify(trace.results.plan)}`)
     }
 
     // --- 3. A builder in Build, lent no copy: asked for the copies folder (HI-2775), shown as waiting for the user, and,

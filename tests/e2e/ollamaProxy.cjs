@@ -13,6 +13,12 @@ const OUTPUT_CAP = 3072
 /** A request's line for a suite's log: when it went out, how long it took (or that it hadn't ended), how it ended. */
 const requestLine = (r) => `${r.at.slice(11, 19)} ${r.ms === null ? `still running after ${Math.round((Date.now() - Date.parse(r.at)) / 1000)} s` : `${r.ms} ms`}, ${r.ended ?? 'open'}, finish ${r.finish ?? '?'}, ${r.outTokens ?? '?'} tokens out, max_tokens ${r.maxTokens ?? 'none'}${r.cappedTo ? ` (capped to ${r.cappedTo})` : ''}${r.effortForwarded ? `, reasoning_effort ${r.effortSent ?? 'none given'} forwarded as ${r.effortForwarded}` : ''}`
 
+/**
+ * The tools a model request offers the model (HI-3661): their names, in order, or null when it offers none (a title
+ * request). Names only, never their descriptions or anything the model was sent.
+ */
+const toolNames = (json) => (Array.isArray(json?.tools) && json.tools.length ? json.tools.map((t) => t?.function?.name ?? t?.name).filter((n) => typeof n === 'string') : null)
+
 /** The default upstream: the PC's local Ollama, with qwen3:8b. */
 const OLLAMA = { host: '127.0.0.1', port: 11434, model: 'qwen3:8b' }
 
@@ -75,8 +81,8 @@ const forwardedEffort = (sent, efforts) => (Array.isArray(efforts) && efforts.le
  * Starts the proxy on a free loopback port. `requests` (the suite's trace.requests) gets an entry per request: its phase
  * (`phase()`, the suite's current one), the fields `extra(body)` adds from its JSON, and once known its status, `ms`,
  * `ended` (complete, client closed, upstream error), `finish` (the stream's last finish_reason), `outTokens` and its
- * `maxTokens` as sent (`cappedTo` when the proxy set it to OUTPUT_CAP). `changed()` follows each change (the suite's
- * trace written as it grows: a run stopped at the runner's cap keeps it). `efforts` (upstreamModels'), for a server
+ * `maxTokens` as sent (`cappedTo` when the proxy set it to OUTPUT_CAP); and `tools`, the names it offered (toolNames).
+ * `changed()` follows each change (the suite's trace written as it grows: a run stopped at the runner's cap keeps it). `efforts` (upstreamModels'), for a server
  * other than Ollama: a reasoning_effort it doesn't take is forwarded as forwardedEffort's (`effortForwarded`, the entry's).
  */
 function ollamaProxy({ upstream, requests, phase, extra = () => ({}), changed = () => {}, efforts = null }) {
@@ -109,7 +115,7 @@ function ollamaProxy({ upstream, requests, phase, extra = () => ({}), changed = 
         }
       } catch {}
       // extra() reads the request as OpenCode sent it (the reasoning_effort HI-2767 checks), never as forwarded.
-      const entry = { at: new Date().toISOString(), phase: phase(), method: req.method, path: req.url, model: json?.model ?? null, ...extra(json ?? {}), maxTokens, cappedTo, effortForwarded, effortSent, status: null, ms: null, ended: null, finish: null, outTokens: null }
+      const entry = { at: new Date().toISOString(), phase: phase(), method: req.method, path: req.url, model: json?.model ?? null, tools: toolNames(json), ...extra(json ?? {}), maxTokens, cappedTo, effortForwarded, effortSent, status: null, ms: null, ended: null, finish: null, outTokens: null }
       requests.push(entry)
       changed()
       const t0 = Date.now()
@@ -150,4 +156,4 @@ function ollamaProxy({ upstream, requests, phase, extra = () => ({}), changed = 
   return new Promise((resolve) => srv.listen(0, '127.0.0.1', () => resolve({ port: srv.address().port, close: () => new Promise((c) => (srv.closeAllConnections?.(), srv.close(c))) })))
 }
 
-module.exports = { OUTPUT_CAP, OLLAMA, requestLine, upstreamChoice, upstreamModels, forwardedEffort, literal, ollamaProxy }
+module.exports = { OUTPUT_CAP, OLLAMA, requestLine, toolNames, upstreamChoice, upstreamModels, forwardedEffort, literal, ollamaProxy }
