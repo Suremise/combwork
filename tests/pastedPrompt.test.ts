@@ -17,7 +17,7 @@ const { codex } = await import('../src/main/providers/codex/adapter')
 const { copilot } = await import('../src/main/providers/copilot/adapter')
 const { TerminalScreen } = await import('../src/main/terminalScreen')
 const { advanced } = await import('../src/main/advanced')
-const { PROMPT_AS_TYPED, PROMPT_CLEAR_DRAFT, drawnWaitId } = await import('../src/shared/advanced')
+const { PROMPT_AS_TYPED, PROMPT_CLEAR_DRAFT, drawnWaitId, drawnSettleId } = await import('../src/shared/advanced')
 const { backspaceKeys, promptInput, rollbackKeys, typedPrompt, withoutInvisible } = await import('../src/main/sessions')
 const { TYPED_NEWLINE_KEYS } = await import('../src/shared/terminalInput')
 const { providerService } = await import('../src/main/providerService')
@@ -569,11 +569,50 @@ describe('a prompt Combwork puts into a CLI (#597)', () => {
       await vi.advanceTimersByTimeAsync(2000)
       expect(writes.slice(1).join('')).toBe(line)
       expect(writes).not.toContain('\r')
-      // It reads its input again and draws the line: Enter follows.
+      // It reads its input again and draws the line: Enter follows, once its paste window has passed (HI-3654).
       screen.write(line)
-      await vi.advanceTimersByTimeAsync(100)
+      await vi.advanceTimersByTimeAsync(400)
       await sent
       expect(writes.at(-1)).toBe('\r')
+    })
+
+    it("drawn after a wait, Enter waits out Codex's paste window first (HI-3654: Codex 0.177.4 takes an Enter right after as a new line)", async () => {
+      const screen = await running(codex, '\x1b[?2004h› ')
+      vi.useFakeTimers()
+      const sent = sessions.sendPrompt(p, id, line)
+      await vi.advanceTimersByTimeAsync(2000)
+      screen.write(line)
+      // Drawn, and seen (a 50 ms poll): no Enter yet, inside the pause.
+      await vi.advanceTimersByTimeAsync(200)
+      expect(writes).not.toContain('\r')
+      await vi.advanceTimersByTimeAsync(200)
+      await sent
+      expect(writes.at(-1)).toBe('\r')
+    })
+
+    it("the pause is Settings → Advanced's (Codex → Typed line: pause once drawn); 0 is none", async () => {
+      const number = advanced.number.bind(advanced)
+      for (const [ms, before, after] of [[1000, 900, 200], [0, 0, 100]] as const) {
+        const spy = vi.spyOn(advanced, 'number').mockImplementation((key: string) => (key === drawnSettleId('codex') ? ms : number(key)))
+        try {
+          writes.length = 0
+          const screen = await running(codex, '\x1b[?2004h› ')
+          vi.useFakeTimers()
+          const sent = sessions.sendPrompt(p, id, line)
+          await vi.advanceTimersByTimeAsync(2000)
+          screen.write(line)
+          if (before) {
+            await vi.advanceTimersByTimeAsync(before)
+            expect(writes, `${ms} ms`).not.toContain('\r')
+          }
+          await vi.advanceTimersByTimeAsync(after)
+          await sent
+          expect(writes.at(-1), `${ms} ms`).toBe('\r')
+        } finally {
+          spy.mockRestore()
+          vi.useRealTimers()
+        }
+      }
     })
 
     it("an earlier doorbell with the same end on screen doesn't count as drawn", async () => {
@@ -583,7 +622,7 @@ describe('a prompt Combwork puts into a CLI (#597)', () => {
       await vi.advanceTimersByTimeAsync(2000)
       expect(writes).not.toContain('\r')
       screen.write(line)
-      await vi.advanceTimersByTimeAsync(100)
+      await vi.advanceTimersByTimeAsync(400)
       await sent
       expect(writes.at(-1)).toBe('\r')
     })
@@ -599,7 +638,7 @@ describe('a prompt Combwork puts into a CLI (#597)', () => {
       await vi.advanceTimersByTimeAsync(2000)
       expect(writes).not.toContain('\r')
       screen.write(line)
-      await vi.advanceTimersByTimeAsync(100)
+      await vi.advanceTimersByTimeAsync(400)
       expect(writes.at(-1)).toBe('\r')
       await sent
     })
@@ -615,7 +654,7 @@ describe('a prompt Combwork puts into a CLI (#597)', () => {
       expect(writes).not.toContain('\r')
       // It reads its input again and draws this line in place of the earlier one: Enter follows.
       screen.write(`\x1b[2J\x1b[H› ${line}`)
-      await vi.advanceTimersByTimeAsync(100)
+      await vi.advanceTimersByTimeAsync(400)
       expect(writes.at(-1)).toBe('\r')
       await sent
     })
@@ -660,6 +699,8 @@ describe('a prompt Combwork puts into a CLI (#597)', () => {
       const waiting = PROVIDERS.filter((d) => d.capabilities.terminal?.enterOnceDrawn)
       expect(waiting.map((d) => d.id)).toEqual(['codex'])
       for (const d of waiting) expect(advancedDef(drawnWaitId(d.id))?.kind, d.id).toBe('number')
+      // And the pause once drawn after a wait (HI-3654).
+      for (const d of waiting) expect(advancedDef(drawnSettleId(d.id))?.kind, d.id).toBe('number')
     })
 
     it("the wait is Settings → Advanced's (Codex → Typed line: wait to be drawn)", async () => {

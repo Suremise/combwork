@@ -1367,6 +1367,14 @@
     "defaultMessage": "Typed line: wait to be drawn",
     "description": "An advanced setting's title (Settings → Advanced), listed under its CLI or Combwork."
   },
+  "settings.advanced.codex.prompt.drawnSettleMs.desc": {
+    "defaultMessage": "How long Combwork waits after Codex, busy when Combwork typed a line, shows that line in its prompt, before pressing Enter. Codex takes an Enter that comes just after it read the line as a new line rather than sending it; too short, the line stays in Codex's prompt until Combwork presses Enter again later.",
+    "description": "What the advanced setting \"Typed line: pause once drawn\" is for, and what goes wrong when it is wrong (Settings → Advanced). Its unit is milliseconds."
+  },
+  "settings.advanced.codex.prompt.drawnSettleMs.title": {
+    "defaultMessage": "Typed line: pause once drawn",
+    "description": "An advanced setting's title (Settings → Advanced), listed under its CLI or Combwork."
+  },
   "settings.advanced.codex.prompt.newlineKey.altEnter": {
     "defaultMessage": "Alt+Enter",
     "description": "A choice of the advanced setting \"Typed prompts: line breaks\": Combwork presses Alt+Enter for each line break (a key: name it as your language does)."
@@ -3239,6 +3247,10 @@
     "defaultMessage": "{n, plural, one {# line} other {# lines}}",
     "description": "An advanced setting's value: a number of lines of text (HI-3284: the lines a merge adds)."
   },
+  "settings.advanced.unit.milliseconds": {
+    "defaultMessage": "{n, number} ms",
+    "description": "An advanced setting's value in milliseconds, short: \"300 ms\". {n} is the number."
+  },
   "settings.advanced.unit.minutes": {
     "defaultMessage": "{n, number} min",
     "description": "An advanced setting's value in minutes, short: \"10 min\". {n} is the number."
@@ -3274,6 +3286,10 @@
   "settings.advanced.unitLabel.lines": {
     "defaultMessage": "lines",
     "description": "Beside the box of an advanced setting that is a number of lines of text (Settings → Advanced), as in \"200000 lines\" (HI-3284)."
+  },
+  "settings.advanced.unitLabel.milliseconds": {
+    "defaultMessage": "ms",
+    "description": "Beside the box of an advanced setting given in milliseconds (Settings → Advanced): the unit, short, as in \"300 ms\"."
   },
   "settings.advanced.unitLabel.minutes": {
     "defaultMessage": "min",

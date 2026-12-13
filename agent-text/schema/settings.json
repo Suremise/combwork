@@ -691,6 +691,12 @@
   "settings.advanced.codex.prompt.drawnSeconds.title": {
     "placeholders": {}
   },
+  "settings.advanced.codex.prompt.drawnSettleMs.desc": {
+    "placeholders": {}
+  },
+  "settings.advanced.codex.prompt.drawnSettleMs.title": {
+    "placeholders": {}
+  },
   "settings.advanced.codex.prompt.newlineKey.altEnter": {
     "placeholders": {}
   },
