@@ -116,8 +116,13 @@ function changes(before, after) {
   check('…signed in with the PC’s sign-in', info.loggedIn === true)
   check('…and past its first-run setup (as Set up leaves it)', !JSON.stringify(await inv('provider:refresh', 'antigravity')).includes('one-time setup'))
 
-  // --- One agent on the cheapest model at low effort.
-  const gem = await lib.addAgent(inv, alpha, { name: 'Gem', provider: 'antigravity', model: 'gemini-3.8-flash-low', effort: 'low' })
+  // --- One agent on the cheapest model at low effort: a low model of the account's own catalogue (agy models), never a
+  // fixed id. The service replaces its models (HI-3651: gemini-3.8-flash-low gone, Gemini 4 Hydrogen in), and agy runs a
+  // model it doesn't list on its own default, at that model's effort, whatever --model and --effort say.
+  const models = (info.catalog?.models ?? []).map((m) => m.value)
+  const cheapest = models.find((m) => /^gemini-.*-low$/i.test(m)) ?? models.find((m) => /-low$/i.test(m))
+  check("the account's models include a low one to run on", !!cheapest, JSON.stringify(models))
+  const gem = await lib.addAgent(inv, alpha, { name: 'Gem', provider: 'antigravity', model: cheapest, effort: 'low' })
   const mark = lib.combworkLogLines(userData).length
   await inv('session:start', alpha, { agentId: gem.id })
   // agy 1.5.0 names a new conversation only with its first prompt (its status line's conversation_id is "" until then):
