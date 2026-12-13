@@ -97,7 +97,7 @@ async function parseNow(projectPath: string, sessionId: string, key: string): Pr
   const size = st.size
   // A compressed backup (#1110) is replaced whole when a resumed session ends, possibly by one of the same size: it is
   // told apart by its identity, and read whole again when that changes.
-  const stamp = isGz(path) ? `${st.size}:${st.mtimeMs}:${st.ino}` : ''
+  const stamp = isGz(path) ? `${st.size}:${st.mtimeMs}:${fileIdentity(st)}` : ''
   let e = cache.get(key)
   // A different file (the provider deleted it and Combwork's backup is used), a shorter one or another compressed one means
   // start again.
