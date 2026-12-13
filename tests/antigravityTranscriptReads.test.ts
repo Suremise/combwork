@@ -114,7 +114,9 @@ describe("agy's transcript, written again in place", () => {
     const before = statSync(file)
     renameSync(next, file)
     const after = statSync(file)
-    expect([after.size === before.size, after.mtimeMs === before.mtimeMs, after.ino !== before.ino]).toEqual([true, true, true])
+    // The premise is only its size and time kept: its file id may be the old one's (HI-3659: CI's Windows runner gave it
+    // that), so the readers mustn't rely on that alone.
+    expect([after.size === before.size, after.mtimeMs === before.mtimeMs]).toEqual([true, true])
     expect((await shown())[0]).toMatch(/and REPLY/)
     expect((await usage()).inputTokens).toBe(7088 + 8353)
   })

@@ -120,8 +120,12 @@ export async function readBytes(path: string, from: number, to: number): Promise
   return Buffer.concat(parts)
 }
 
-/** A file's identity from its stat (its volume and file id): a file put in another's place keeping its size and time differs. */
-export const fileIdentity = (st: { dev: number | bigint; ino: number | bigint }): string => `${st.dev}:${st.ino}`
+/**
+ * A file's identity from its stat (its volume, file id and creation time): a file put in another's place keeping its size
+ * and time differs. The creation time too (HI-3659): a filesystem may give two files the same file id (CI's Windows runner
+ * gave a file renamed over another the old one's), and a renamed file keeps its own creation time.
+ */
+export const fileIdentity = (st: { dev: number | bigint; ino: number | bigint; birthtimeMs: number | bigint }): string => `${st.dev}:${st.ino}:${st.birthtimeMs}`
 
 /**
  * A hash of a plain file's first `length` bytes, read a piece at a time (HI-2546: whether what a reader read of a
