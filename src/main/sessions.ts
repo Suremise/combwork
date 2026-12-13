@@ -5142,7 +5142,16 @@ class SessionManager {
         await typeSegments(key, segments, () => (check(), true), lines)
       } else await typeInto(key, out, () => (check(), true))
       if (l) await heldTyped(this.label(l.state), check)
-      await new Promise((r) => setTimeout(r, 300))
+      // When the line was first seen drawn (HI-3654): a CLI that read it in one go after a moment's business may still take
+      // an Enter as a new line, so Enter comes no sooner than the pause once drawn (Settings → Advanced) after it. Drawn as
+      // it was typed, that is now. Watched through the pause after typing too, which a late line can be drawn in (HR2's
+      // round 1: drawn just before it ended, Enter followed inside Codex 0.177.4's paste window).
+      let drawnAt: number | null = null
+      const seen = (): void => {
+        if (drawnAt === null && drawn?.()) drawnAt = Date.now()
+      }
+      seen()
+      for (const end = Date.now() + 300; Date.now() < end; seen()) await new Promise((r) => setTimeout(r, Math.min(50, end - Date.now())))
       check()
       if (drawn && !drawn()) {
         // How long, at most: Settings → Advanced (a slower CLI may need longer).
@@ -5155,11 +5164,12 @@ class SessionManager {
           check()
         }
         if (!drawn()) log.info(`${userText(this.label(l!.state))}: the line Combwork typed wasn't drawn within ${most} ms: Enter anyway`)
-        else {
-          // Drawn after a wait: the CLI read it in one go just now, and may still take an Enter as a new line (HI-3654: Codex
-          // 0.177.4 keeps its paste window past the draw). How long: Settings → Advanced.
-          const settle = advanced.number(drawnSettleId(l!.adapter.id))
-          if (settle > 0) await new Promise((r) => setTimeout(r, settle))
+      }
+      if (drawn?.()) {
+        seen()
+        const left = (drawnAt ?? Date.now()) + advanced.number(drawnSettleId(l!.adapter.id)) - Date.now()
+        if (left > 0) {
+          await new Promise((r) => setTimeout(r, left))
           check()
         }
       }

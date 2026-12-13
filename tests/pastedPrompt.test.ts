@@ -590,6 +590,25 @@ describe('a prompt Combwork puts into a CLI (#597)', () => {
       expect(writes.at(-1)).toBe('\r')
     })
 
+    it("drawn late but just before the pause after typing ends, Enter still waits out the paste window from then (HR2's round 1 of HI-3654)", async () => {
+      const screen = await running(codex, '\x1b[?2004h› ')
+      vi.useFakeTimers()
+      const sent = sessions.sendPrompt(p, id, line)
+      // Until the whole line is written: the 300 ms pause after typing starts.
+      for (let i = 0; i < 200 && writes.slice(1).join('') !== line; i++) await vi.advanceTimersByTimeAsync(10)
+      expect(writes.slice(1).join('')).toBe(line)
+      // Codex, busy a moment, reads and draws it 250 ms into that pause.
+      await vi.advanceTimersByTimeAsync(250)
+      screen.write(line)
+      // The pause ends at 300 ms with the line already drawn: no Enter yet, 120 ms after it was drawn.
+      await vi.advanceTimersByTimeAsync(120)
+      expect(writes).not.toContain('\r')
+      // 300 ms (the pause once drawn) after it was first seen, Enter.
+      await vi.advanceTimersByTimeAsync(250)
+      await sent
+      expect(writes.at(-1)).toBe('\r')
+    })
+
     it("the pause is Settings → Advanced's (Codex → Typed line: pause once drawn); 0 is none", async () => {
       const number = advanced.number.bind(advanced)
       for (const [ms, before, after] of [[1000, 900, 200], [0, 0, 100]] as const) {
