@@ -58,6 +58,12 @@ export interface RestartRecord {
   version: 1
   reason: RestartReason
   entries: RestartEntry[]
+  /**
+   * The Combwork version that last wrote the record (HI-3644): as it closed, or as its start took the record up. A start
+   * compares its own version with it, never with an entry's `from`: an offer left unanswered keeps its close's version
+   * through later runs, and a close that records nothing (Windows ending the session) leaves the record as it was.
+   */
+  ranOn?: string
 }
 
 const REASONS: readonly RestartReason[] = ['install', 'update', 'restart', 'quit']
@@ -126,7 +132,7 @@ export function parseRecord(text: string): RestartRecord | null {
     const ok = (e: Partial<RestartEntry>): e is RestartEntry => typeof e?.projectPath === 'string' && typeof e.agentId === 'string' && typeof e.sessionId === 'string' && typeof e.state === 'string' && typeof e.at === 'string'
     // A record with no reason we know offers (a quit's): Combwork never resumes by itself on a guess.
     const reason = REASONS.includes(v.reason as RestartReason) ? (v.reason as RestartReason) : 'quit'
-    return { version: 1, reason, entries: v.entries.filter(ok) }
+    return { version: 1, reason, entries: v.entries.filter(ok), ...(typeof v.ranOn === 'string' ? { ranOn: v.ranOn } : {}) }
   } catch {
     return null
   }

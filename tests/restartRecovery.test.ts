@@ -2,7 +2,7 @@
 // exactly: Combwork closing while a resume waits on its slot check; a workspace not ready (not read, or its merge slots not
 // recovered); a launch that doesn't stop holding the next back; each workspace's own Resume agents after an update;
 // and the agents recorded as Combwork closes even when reading their cards and lanes hangs.
-import { readFileSync } from 'fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dropLoggerListenersAfterEach, loggerListenerCounts } from './loggerListeners'
@@ -36,7 +36,9 @@ const h = vi.hoisted(() => ({
   saveHold: null as Promise<void> | null,
   savesHeld: 0,
   /** The workspace's lanes as listLanes reads them (HI-2909: a pool lane). */
-  lanes: [] as unknown[]
+  lanes: [] as unknown[],
+  /** The Assistant's deliveries' bodies (HI-3644). */
+  told: [] as string[]
 }))
 
 // The record's writes, held while a test says (a slow disk): what an await on save() lets happen meanwhile.
@@ -87,7 +89,15 @@ vi.mock('../src/main/lanes', () => ({ listLanes: async () => h.lanes }))
 // The team's pause (HI-2081): restart recovery waits for a paused team.
 vi.mock('../src/main/teamPause', () => ({ pausedFor: () => (h.paused ? { pauseId: 'p1', since: '', by: 'user' } : null) }))
 vi.mock('../src/main/tasks', () => ({ allTasks: () => h.tasks ?? Promise.resolve([]) }))
-vi.mock('../src/main/deliveries', () => ({ createDelivery: async () => null, leaveDelivery: async () => null, roundOf: () => 1 }))
+vi.mock('../src/main/deliveries', () => ({
+  createDelivery: async () => null,
+  // What the Assistant is told (HI-3644): each delivery's body.
+  leaveDelivery: async (_home: string, d: { body: string }) => {
+    h.told.push(d.body)
+    return null
+  },
+  roundOf: () => 1
+}))
 vi.mock('../src/main/assistantControl', () => ({ assistantHome: (ws: string) => join(ws, '.combwork', 'assistant') }))
 // The notices' offers (HI-2320), as notify.ts keeps them: resolved once, its buttons dropped while it is open.
 vi.mock('../src/main/notify', () => ({
@@ -123,14 +133,14 @@ let m: typeof import('../src/main/restartResume')
 let events: typeof import('../src/main/events')
 
 /** A fresh module with a record of these entries (and how they resume: the last close's reason), read as a start reads it. */
-async function startWith(entries: unknown[], o: { readyMs?: number; reason?: string } = {}) {
+async function startWith(entries: unknown[], o: { readyMs?: number; reason?: string; ranOn?: string } = {}) {
   vi.resetModules()
   m = await import('../src/main/restartResume')
   events = await import('../src/main/events')
   const file = join(dir, 'restart.json')
   m.setTimingsForTests({ recordFile: file, readyMs: o.readyMs ?? 300, stopMs: 50 })
   const { writeFileSync } = await import('fs')
-  writeFileSync(file, JSON.stringify({ version: 1, reason: o.reason ?? 'install', entries }))
+  writeFileSync(file, JSON.stringify({ version: 1, reason: o.reason ?? 'install', entries, ...(o.ranOn ? { ranOn: o.ranOn } : {}) }))
   m.loadRestartRecord(file)
   m.initRestartRecovery()
   events.setToastTeller((t) => {
@@ -185,7 +195,7 @@ function takesNote(agentId: string): void {
 
 beforeEach(() => {
   dir = tempDir('cw-restart-recovery-')
-  Object.assign(h, { lives: [], workspaces: [], hold: null, holdAsked: 0, starts: [], pending: [], tasks: null, stopEnds: true, paused: false, run: 0, toasts: [], openOffers: new Set(), resolved: [], dropped: [], saveHold: null, savesHeld: 0, lanes: [] })
+  Object.assign(h, { lives: [], workspaces: [], hold: null, holdAsked: 0, starts: [], pending: [], tasks: null, stopEnds: true, paused: false, run: 0, toasts: [], openOffers: new Set(), resolved: [], dropped: [], saveHold: null, savesHeld: 0, lanes: [], told: [] })
 })
 afterEach(() => {
   m?.stopRestartRecovery()
@@ -602,6 +612,64 @@ describe('the restart queue (HI-1707)', () => {
     await m.restartRecordSaved()
     expect(saved()).toBeNull()
     expect(h.starts).toEqual([])
+  })
+
+  // HI-3644: a quit on 1.7.1 offered agents, the offer went unanswered on 1.8.0-rc.3, and Windows ended that run without a
+  // close of its own. The next start on rc.3 named the expired agents "(1.7.1 → 1.8.0-rc.3)": the entries' version, not the
+  // run before it. The stub's version is 0.0.0-test.
+  describe("the Assistant's notice names the version change since the run before this start (HI-3644)", () => {
+    const tellsAssistant = (ws: { path: string }): void => {
+      mkdirSync(join(ws.path, '.combwork', 'assistant', '.combwork'), { recursive: true })
+      writeFileSync(join(ws.path, '.combwork', 'assistant', '.combwork', 'project.json'), '{}')
+    }
+    const stale = (ws: { path: string }, id: string) => entry(ws.path, id, { from: '1.7.1', state: 'offered', at: new Date(Date.now() - 2 * 24 * 3600_000).toISOString() })
+
+    it('stale expired entries, no version change: no version in brackets', async () => {
+      const ws = workspace(join(dir, 'ws'), ['HR2', 'AMB2'])
+      h.workspaces = [ws]
+      tellsAssistant(ws)
+      await startWith([stale(ws, 'HR2'), stale(ws, 'AMB2')], { reason: 'quit', ranOn: '0.0.0-test' })
+      m.workspaceRecovering(ws.path, Promise.resolve())
+      await m.startRestartRecovery()
+      await vi.waitFor(() => expect(h.told).toHaveLength(1), { timeout: HUNG_MS })
+      expect(h.told[0]).toBe('Combwork restarted after a quit. Resumed: none. Not resumed: HR2 (alpha): skipped, expired; AMB2 (alpha): skipped, expired. Each resumed agent was told where it was; check their lanes carry on.')
+    })
+
+    it('the run before was another version: named, from the record, not from an entry', async () => {
+      const ws = workspace(join(dir, 'ws'), ['HR2'])
+      h.workspaces = [ws]
+      tellsAssistant(ws)
+      await startWith([stale(ws, 'HR2')], { reason: 'quit', ranOn: '1.8.0-rc.2' })
+      m.workspaceRecovering(ws.path, Promise.resolve())
+      await m.startRestartRecovery()
+      await vi.waitFor(() => expect(h.told).toHaveLength(1), { timeout: HUNG_MS })
+      expect(h.told[0]).toContain('Combwork restarted after a quit (1.8.0-rc.2 → 0.0.0-test). Resumed: none.')
+    })
+
+    it('a record from before 1.8.1 (no ranOn): no version named, rather than a guess from an entry', async () => {
+      const ws = workspace(join(dir, 'ws'), ['HR2'])
+      h.workspaces = [ws]
+      tellsAssistant(ws)
+      await startWith([stale(ws, 'HR2')], { reason: 'quit' })
+      m.workspaceRecovering(ws.path, Promise.resolve())
+      await m.startRestartRecovery()
+      await vi.waitFor(() => expect(h.told).toHaveLength(1), { timeout: HUNG_MS })
+      expect(h.told[0]).toMatch(/^Combwork restarted after a quit\. Resumed: none\./)
+    })
+
+    it('a close writes its own version into the record, and the start takes the record up under its own', async () => {
+      const ws = workspace(join(dir, 'ws'), ['a1'])
+      h.workspaces = [ws]
+      await startWith([stale(ws, 'a1')], { reason: 'quit', ranOn: '1.7.1' })
+      m.workspaceRecovering(ws.path, Promise.resolve())
+      await m.startRestartRecovery()
+      await m.restartRecordSaved()
+      // Named once as expired, the record goes; a close then records a working agent under this run's version.
+      h.lives = [{ projectPath: join(ws.path, 'alpha'), agentId: 'a1', runId: 'r1', status: 'working', sessionId: 's-a1', provider: 'claude-code' }]
+      await m.recordClosing('update', { snapshotMs: 1000, tellMs: 50 })
+      await m.restartRecordSaved()
+      expect((saved() as { ranOn?: string } | null)?.ranOn).toBe('0.0.0-test')
+    })
   })
 
   it('a quit with every agent idle keeps no record: its start offers what it resumes, and names no idle one', async () => {
