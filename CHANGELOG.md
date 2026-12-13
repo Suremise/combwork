@@ -8,6 +8,9 @@
 ### Changed
 
 - **A server account can use plain http to another machine** (HI-3648). Its base URL could be `http://` only to this PC, so a model server on another PC on your network needed an SSH tunnel or a TLS proxy. Now `http://` to any machine is accepted. Where a key would be sent that way, the dialog says so in one line, and it still saves. A server on a private network (such as 192.168.x.x, 10.x.x.x, a Tailscale address or a `.local` name) now counts as local, like one on this PC: it needs no key, and its conversations are free (local).
+### Added
+
+- **Push any local branch from Branches & remotes** (HI-3646). **Push to…** now lists your local branches, the folder's own chosen by default, besides **All branches and tags**, and each branch in **Branches** with commits to push, or tracking nothing, has a **Push** button that opens it with that branch and the remote it tracks chosen. A release branch can be pushed from the window while the folder stays on `main`, without pushing every other branch too. As before, a push is never forced and never changes what a branch tracks.
 
 ## 1.8.0 — 2026-12-01
 

@@ -463,7 +463,7 @@ export async function repoInfo(root: string, workTarget?: string | null): Promis
   const shown = branches.slice(0, BRANCHES_SHOWN)
   const shownRemote = remoteRows.slice(0, BRANCHES_SHOWN)
   if (targets.target) await measure(root, targets.target, branches.find((b) => b.name === targets.target)?.sha, shown, shownRemote)
-  return { summary, branches: shown, remoteBranches: remoteBranches.slice(0, BRANCHES_SHOWN), remotes: remoteList, worktrees, identity: id, target: targets.target, defaultBranch: targets.defaultBranch, remoteRows: shownRemote }
+  return { summary, branches: shown, remoteBranches: remoteBranches.slice(0, BRANCHES_SHOWN), remotes: remoteList, worktrees, identity: id, target: targets.target, defaultBranch: targets.defaultBranch, remoteRows: shownRemote, localNames: branches.map((b) => b.name) }
 }
 
 /**

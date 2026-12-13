@@ -2,7 +2,8 @@
 // Push to… backup, all branches and tags: everything goes there, and what main tracks is unchanged (Push still goes to
 // origin). Track… main to backup/main: Push then goes to backup. Track… a branch to a remote branch not there yet: the
 // form says it pushes it there first, and does. Stop tracking clears it. HI-3474: Rename… a branch tracking origin, there
-// too; a tag's Push… to origin, and Delete… here and on origin. Rename backup to nas: the branches tracking it
+// too; a tag's Push… to origin, and Delete… here and on origin. HI-3646: a branch not checked out with a commit to
+// push: its row's Push opens Push to… with it chosen and the remote it tracks, and pushes it. Rename backup to nas: the branches tracking it
 // follow. Remove nas: the confirm names the branches that stop tracking it, and they do; the remote's own branches are
 // untouched. Remotes are local bare repositories in the suite's folder (never a real remote), git's global config is
 // the suite's own (GIT_CONFIG_GLOBAL). Screenshots of the dialogs in both themes, and Push to… in German. Dev build,
@@ -116,7 +117,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(lib.WORK, `gitrem
       await branches.locator('[data-action="push-to"]').click()
       const pushTo = page.locator('.dialog', { hasText: 'Push to a remote' })
       await lib.until(async () => (await pushTo.count()) === 1, HUNG_MS)
-      check('Push to… offers the other remote first, and this branch', (await pushTo.locator('#git-form-remote').inputValue()) === 'backup' && (await pushTo.locator('#git-form-scope').inputValue()) === 'branch' && /without changing what main tracks/.test(await text(pushTo)), await text(pushTo))
+      check('Push to… offers the other remote first, and this branch', (await pushTo.locator('#git-form-remote').inputValue()) === 'backup' && (await pushTo.locator('#git-form-scope').inputValue()) === 'branch:main' && /without changing what any branch tracks/.test(await text(pushTo)), await text(pushTo))
       await pushTo.locator('#git-form-scope').selectOption('all')
       await shot(page, '1-push-to-dark')
       await theme('light')
@@ -220,6 +221,48 @@ const shot = (page, name) => page.screenshot({ path: path.join(lib.WORK, `gitrem
       await shot(page, '5b-rename-branch-dark')
       await renameBranch.getByRole('button', { name: 'Rename', exact: true }).click()
       check('…renames it here and on origin, tracking its new name there', !!(await lib.until(async () => (await renameBranch.count()) === 0 && (await branches.locator('[data-branch="topic2"]').count()) === 1, HUNG_MS)) && !has(alpha, 'refs/heads/topic') && !has(origin, 'refs/heads/topic') && !!has(origin, 'refs/heads/topic2') && upstreamOf('topic2') === 'origin/topic2', JSON.stringify({ up: upstreamOf('topic2'), old: has(origin, 'refs/heads/topic') }))
+
+      // --- HI-3646: a branch not checked out, tracking origin, with a commit to push (a release branch): its row's Push
+      // opens Push to… with it chosen and the remote it tracks; pushed, the folder stays on main and what it tracks stays.
+      g(alpha, 'checkout', '-q', 'topic2')
+      commit('release.txt')
+      g(alpha, 'checkout', '-q', 'main')
+      await page.locator('[data-action="reload-branches"]').click()
+      const topic2Row = branches.locator('[data-branch="topic2"]')
+      await lib.until(async () => (await topic2Row.locator('[data-action="push-branch"]').count()) === 1, HUNG_MS)
+      check('a branch with a commit to push has Push on its row; main, with none, has not', (await branches.locator('[data-branch="main"] [data-action="push-branch"]').count()) === 0)
+      await topic2Row.locator('[data-action="push-branch"]').click()
+      const pushRow = page.locator('.dialog', { hasText: 'Push to a remote' })
+      await lib.until(async () => (await pushRow.count()) === 1, HUNG_MS)
+      check('…it opens Push to… with that branch chosen and the remote it tracks, the folder\'s branch still offered', (await pushRow.locator('#git-form-scope').inputValue()) === 'branch:topic2' && (await pushRow.locator('#git-form-remote').inputValue()) === 'origin' && /This branch \(main\)/.test(await text(pushRow.locator('#git-form-scope'))), await text(pushRow))
+      await shot(page, '5c-push-branch-dark')
+      await pushRow.getByRole('button', { name: 'Push', exact: true }).click()
+      check('…pushes it to origin; the folder stays on main, and topic2 still tracks origin/topic2', !!(await lib.until(async () => (await pushRow.count()) === 0 && has(origin, 'refs/heads/topic2') === has(alpha, 'refs/heads/topic2'), HUNG_MS)) && g(alpha, 'branch', '--show-current') === 'main' && upstreamOf('topic2') === 'origin/topic2', JSON.stringify({ there: has(origin, 'refs/heads/topic2'), here: has(alpha, 'refs/heads/topic2'), up: upstreamOf('topic2') }))
+      check('…and its row has no Push once nothing is left to push', !!(await lib.until(async () => (await topic2Row.locator('[data-action="push-branch"]').count()) === 0, HUNG_MS)))
+
+      // --- HR1's HI-3646 round 1: an old branch past the rows' cap (200 newer ones) is in Push to…'s picker all the same,
+      // and pushes by name.
+      {
+        const oldDate = '2001-01-01T00:00:00Z'
+        const oldCommit = execFileSync('git', ['commit-tree', '-m', 'old release', 'HEAD^{tree}'], { cwd: alpha, env: { ...gitEnv, GIT_AUTHOR_DATE: oldDate, GIT_COMMITTER_DATE: oldDate }, encoding: 'utf8' }).trim()
+        g(alpha, 'branch', 'old-release', oldCommit)
+        const head = g(alpha, 'rev-parse', 'HEAD')
+        const many = Array.from({ length: 200 }, (_, i) => `refs/heads/many/b${String(i).padStart(3, '0')}`)
+        execFileSync('git', ['update-ref', '--stdin'], { cwd: alpha, env: gitEnv, input: many.map((r) => `create ${r} ${head}\n`).join('') })
+        await page.locator('[data-action="reload-branches"]').click()
+        await lib.until(async () => (await branches.locator('[data-branch^="many/"]').count()) > 0, HUNG_MS)
+        await branches.locator('[data-action="push-to"]').click()
+        const pushOld = page.locator('.dialog', { hasText: 'Push to a remote' })
+        await lib.until(async () => (await pushOld.count()) === 1, HUNG_MS)
+        check('a branch past the rows’ cap has no row, but Push to… offers it', (await branches.locator('[data-branch="old-release"]').count()) === 0 && (await pushOld.locator('#git-form-scope option[value="branch:old-release"]').count()) === 1 && (await pushOld.locator('#git-form-scope').inputValue()) === 'branch:main')
+        await pushOld.locator('#git-form-scope').selectOption('branch:old-release')
+        await pushOld.locator('#git-form-remote').selectOption('origin')
+        await pushOld.getByRole('button', { name: 'Push', exact: true }).click()
+        check('…and pushes it by name', !!(await lib.until(async () => (await pushOld.count()) === 0 && has(origin, 'refs/heads/old-release') === oldCommit, HUNG_MS)), has(origin, 'refs/heads/old-release'))
+        execFileSync('git', ['update-ref', '--stdin'], { cwd: alpha, env: gitEnv, input: [...many, 'refs/heads/old-release'].map((r) => `delete ${r}\n`).join('') })
+        await page.locator('[data-action="reload-branches"]').click()
+        await lib.until(async () => (await branches.locator('[data-branch^="many/"]').count()) === 0, HUNG_MS)
+      }
 
       // --- HI-3474: a tag's Push… to origin, then Delete… here and on origin.
       await lib.vcSection(page, 'history')

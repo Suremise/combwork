@@ -31,6 +31,10 @@
     "defaultMessage": "Couldn't read the commits {branch} would drop",
     "description": "An error notification's title: reading an unmerged branch's commits before deleting it failed."
   },
+  "git.branch.pushTip": {
+    "defaultMessage": "Push {branch} to a remote you choose (never forced, and what it tracks stays as it is)",
+    "description": "HI-3646: tooltip on a branch row's Push button in Git → Branches & remotes, which opens the Push to form with that branch chosen. {branch} is the branch."
+  },
   "git.branchRename.about": {
     "defaultMessage": "{tracks, select, yes {Renames {branch} here. It tracks {upstream}: choose below whether {remote} gets the new name too. Never forced: there, the old name is deleted only where it's as you last fetched it.} other {Renames {branch} here. It tracks no remote branch, so no remote changes.}}",
     "description": "HI-3474: the form that renames the branch {branch}. {upstream} is the remote branch it tracks (origin/x) on the remote {remote}; {tracks} is no when it tracks none."
@@ -1296,8 +1300,8 @@
     "description": "Title of the dialog that pushes a branch that tracks no remote branch yet."
   },
   "git.pushTo.about": {
-    "defaultMessage": "{onBranch, select, yes {Pushes to the remote you choose, without changing what {branch} tracks: Push still goes where it went. Never forced: a branch the remote has newer commits on is refused, and named.} other {Pushes to the remote you choose, without changing what any branch tracks. Never forced: a branch the remote has newer commits on is refused, and named.}}",
-    "description": "The Push to form. {branch} is the branch checked out ({onBranch} is no when HEAD is detached). Push is the button of that name."
+    "defaultMessage": "Pushes to the remote you choose, without changing what any branch tracks. Never forced: a branch the remote has newer commits on is refused, and named.",
+    "description": "The Push to form (HI-3646: for any local branch, or every branch and tag)."
   },
   "git.pushTo.all": {
     "defaultMessage": "All branches and tags",
@@ -1312,8 +1316,8 @@
     "description": "A choice of the Push to form's drop-down. {branch} is the branch checked out."
   },
   "git.pushTo.tip": {
-    "defaultMessage": "Push to any remote, {branch} or every branch and tag, without changing what {branch} tracks",
-    "description": "Tooltip on Push to…. {branch} is the branch checked out."
+    "defaultMessage": "Push any branch, or every branch and tag, to any remote, without changing what a branch tracks",
+    "description": "Tooltip on Push to…."
   },
   "git.pushTo.title": {
     "defaultMessage": "Push to a remote",
@@ -1321,7 +1325,7 @@
   },
   "git.pushTo.what": {
     "defaultMessage": "Push",
-    "description": "Label of the Push to form's drop-down: what to push (this branch, or every branch and tag)."
+    "description": "Label of the Push to form's drop-down: what to push (a local branch, or every branch and tag)."
   },
   "git.queue.cancelled": {
     "defaultMessage": "Taken out ({reason, select, removed {Remove from queue} stale {its pass no longer counts} hold {On Hold} decision {a decision} integratedOutside {merged outside Combwork} other {cancelled}})",

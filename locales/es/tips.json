@@ -262,7 +262,7 @@
   "tips.gitHistory.title": "Ver el historial de cualquier rama",
   "tips.gitInit.text": "¿Un proyecto sin git? Inicializar repositorio…, en su pestaña Control de versiones, lo convierte en uno en main, deja .combwork fuera, agrega un .gitignore inicial si quieres y hace el primer commit, para que los agentes puedan trabajar en worktrees enseguida.",
   "tips.gitInit.title": "Convierte un proyecto en repositorio git con un clic",
-  "tips.gitRemotes.text": "Control de versiones → Ramas y remotos: Push a… envía esta rama, o todas las ramas y etiquetas, a cualquier remoto sin cambiar lo que sigue la rama. Ahí también puedes renombrar o eliminar un remoto, y Seguir de una rama elige qué usan Pull y Push.",
+  "tips.gitRemotes.text": "Control de versiones → Ramas y remotos: Push a… envía cualquier rama, o todas las ramas y etiquetas, a cualquier remoto sin cambiar lo que sigue ninguna rama; el botón Push de una rama lo abre para esa rama. Seguir de una rama elige qué usan Pull y Push.",
   "tips.gitRemotes.title": "Haz push a un remoto de copia de seguridad",
   "tips.gitSigning.text": "Control de versiones → Ramas y remotos → Firma muestra cómo firma los commits tu repositorio y si puede firmar sin nadie presente. Si pediría una frase de contraseña, explica cómo configurarlo para que las fusiones firmadas de la cola de fusión sigan adelante sin supervisión.",
   "tips.gitSigning.title": "Fusiones firmadas sin esperas",

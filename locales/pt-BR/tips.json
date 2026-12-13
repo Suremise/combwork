@@ -262,7 +262,7 @@
   "tips.gitHistory.title": "Veja o histórico de qualquer branch",
   "tips.gitInit.text": "Um projeto sem git? Inicializar repositório…, na aba Controle de versão dele, transforma o projeto em um repositório na main, mantém o .combwork de fora, adiciona um .gitignore inicial se você quiser e faz o primeiro commit, para que os agentes possam trabalhar em worktrees na hora.",
   "tips.gitInit.title": "Transforme um projeto em repositório git com um clique",
-  "tips.gitRemotes.text": "Controle de versão → Branches e remotes: Fazer push para… envia este branch, ou todos os branches e tags, para qualquer remote sem mudar o que o branch rastreia. Ali também dá para renomear ou remover um remote, e Rastrear… de um branch escolhe o que Fazer pull e Fazer push usam.",
+  "tips.gitRemotes.text": "Controle de versão → Branches e remotes: Fazer push para… envia qualquer branch, ou todos os branches e tags, para qualquer remote sem mudar o que um branch rastreia; o botão de push de um branch o abre para esse branch. Rastrear… de um branch escolhe o que Fazer pull e Fazer push usam.",
   "tips.gitRemotes.title": "Faça push para um remote de backup",
   "tips.gitSigning.text": "Controle de versão → Branches e remotes → Assinatura mostra como o seu repositório assina commits e se ele consegue assinar sem ninguém presente. Se ele pediria uma frase secreta, explica como configurar para que os merges assinados da fila de merge sigam sem supervisão.",
   "tips.gitSigning.title": "Merges assinados sem espera",
