@@ -20,7 +20,7 @@ const px = require('./e2e/ollamaProxy.cjs') as {
 
 describe('upstreamChoice (HI-3660)', () => {
   it("is Ollama's qwen3:8b with neither variable set, and another Ollama model with the model alone", () => {
-    expect(px.upstreamChoice({})).toEqual({ host: '127.0.0.1', port: 11434, model: 'qwen3:8b', ollama: true, label: "Ollama's qwen3:8b at 127.0.0.1:11434" })
+    expect(px.upstreamChoice({})).toEqual({ host: '127.0.0.1', port: 11434, model: 'qwen3:8b', ollama: true, label: 'qwen3:8b on Ollama at 127.0.0.1:11434' })
     expect(px.upstreamChoice({ CW_TEST_OPENCODE_MODEL: 'qwen3:14b' })).toMatchObject({ port: 11434, model: 'qwen3:14b', ollama: true })
   })
   it('takes another local server with its model', () => {

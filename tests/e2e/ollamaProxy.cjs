@@ -28,7 +28,7 @@ function upstreamChoice(env = process.env) {
   const model = String(env.CW_TEST_OPENCODE_MODEL ?? '').trim()
   if (!up) {
     const m = model || OLLAMA.model
-    return { host: OLLAMA.host, port: OLLAMA.port, model: m, ollama: true, label: `Ollama's ${m} at ${OLLAMA.host}:${OLLAMA.port}` }
+    return { host: OLLAMA.host, port: OLLAMA.port, model: m, ollama: true, label: `${m} on Ollama at ${OLLAMA.host}:${OLLAMA.port}` }
   }
   const hp = /^(?:http:\/\/)?(127\.0\.0\.1|localhost):(\d{1,5})\/?$/i.exec(up)
   if (!hp || Number(hp[2]) < 1 || Number(hp[2]) > 65535) return { error: `CW_TEST_OPENCODE_UPSTREAM is "${up}": it takes a local server, 127.0.0.1:<port>` }
