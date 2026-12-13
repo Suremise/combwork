@@ -75,6 +75,7 @@
   "activity.map.toggleContext": "Context",
   "activity.map.toggleFeed": "Feed",
   "activity.map.toggleMap": "Map",
+  "activity.modelNotOffered.tip": "Its connection's model isn't offered by this account, so its coding agent runs another in its place. Choose another model for its connection in Agent Settings: a restart wouldn't bring it back.",
   "activity.modelSwitch": "Model changed: {launched} → {running}",
   "activity.modelSwitch.tip": "Its coding agent changed model by itself or at a prompt of its own. Shown while it runs the other model; restart the agent to go back to its connection's.",
   "activity.noPrompt": "(no prompt text)",

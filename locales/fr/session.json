@@ -106,6 +106,7 @@
   "session.modeOffer.switch": "Changer maintenant",
   "session.modeOffer.title": "Nouveau mode d’autorisation : {modes}",
   "session.model.switched": "{cli} utilise maintenant {running}, pas {launched}, que lui donnait sa connexion. Redémarre l’agent pour revenir à {launched}.",
+  "session.model.switchedNotOffered": "{launched} n’est pas proposé par ce compte : {cli} utilise {running} à la place. Choisis un autre modèle pour sa connexion dans Paramètres de l’agent.",
   "session.model.switchedTitle": "{agent} utilise un autre modèle",
   "session.movedFresh.body": "{n, plural, one {# conversation a recommencé} other {# conversations ont recommencé}} de zéro : {n, plural, one {son dossier a été déplacé} other {leurs dossiers ont été déplacés}} vers .combwork avec les anciens dossiers de données, donc {n, plural, one {elle ne peut pas} other {elles ne peuvent pas}} continuer là-bas. Les précédentes restent dans Sessions, à relire.",
   "session.newConversation.didntStop": "L’agent ne s’est pas arrêté : aucune nouvelle conversation n’a été démarrée.",

@@ -339,6 +339,7 @@ interface CombworkMessageValues {
   'agents.picker.effortNone': { provider: string | number; effort: string | number; model: string | number }
   'agents.picker.effortOffers': { provider: string | number; effort: string | number; model: string | number; efforts: string | number }
   'agents.picker.hideOlder': undefined
+  'agents.picker.modelNotOffered': { provider: string | number }
   'agents.picker.noEffort': { model: string | number }
   'agents.picker.notOffered': { effort: string | number; model: string | number }
   'agents.picker.showOlder': undefined
@@ -381,6 +382,7 @@ interface CombworkMessageValues {
   'agents.resume.sub': { kind: string | number; cli: string | number }
   'agents.session.unnamed': { id: string | number }
   'agents.settings.appliesNext': { agent: string | number }
+  'agents.settings.modelSwitch': { notOffered: string; provider: string | number; running: string | number; launched: string | number }
   'agents.settings.note': undefined
   'agents.settings.noteNone': undefined
   'agents.settings.otherCliStopped': { agent: string | number; cli: string | number }

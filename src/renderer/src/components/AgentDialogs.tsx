@@ -5,7 +5,8 @@ import { useAgentLimit } from '../advanced'
 import { PROVIDERS, agentProvider, autoProvider, isProviderEnabled, providerDescriptor } from '@shared/providers'
 import type { BranchQueueCard } from '@shared/workflow/queue'
 import type { MergeBranch } from '@shared/types'
-import type { AgentBranchStatus, AgentPatch, MergeResult, ProviderId } from '@shared/types'
+import type { AgentBranchStatus, AgentPatch, MergeResult, ModelSwitch, ProviderId } from '@shared/types'
+import { modelIdName } from '@shared/models'
 import { serverAddedIn } from '@shared/agentMcp'
 import { agentNameProblem, nameTaken, nameTakenMessage, sameAgentName, suggestAgentName, workspaceAgentList } from '@shared/agentNames'
 import type { TemplateAgent } from '@shared/templates'
@@ -39,6 +40,16 @@ const BOLD = (chunks: ReactNode[]): ReactNode => <strong key={String(chunks)}>{c
 const CANCEL = msg({ id: 'agents.dialog.cancel', defaultMessage: 'Cancel', description: "Button: closes an agent dialog without changing anything." })
 const NAME = msg({ id: 'agents.dialog.name', defaultMessage: 'Name', description: "Label of an agent's name (Add Agent, Agent Settings)." })
 const CODING_AGENT = msg({ id: 'agents.dialog.codingAgent', defaultMessage: 'Coding agent', description: 'A heading in Add Agent and Agent Settings, above the choice of provider (Claude Code, Codex, GitHub Copilot).' })
+/**
+ * A running agent on another model than it was launched with (HI-2609), as Agent Settings says it: the reason-sensitive
+ * line its footer and Activity show too (HI-3655: a model its account doesn't offer comes back only by choosing another).
+ */
+const SWITCH_LINE = msg({ id: 'agents.settings.modelSwitch', defaultMessage: "{notOffered, select, yes {{provider} runs {running}: {launched}, its connection's model, isn't offered by this account. Choose another model for its connection.} other {{provider} now runs {running}, not {launched}, its connection's model. Restart the agent to go back to it.}}", description: "Under Agent Settings of a running agent whose coding agent ({provider}, e.g. \"Antigravity CLI\") runs another model ({running}) than Combwork started it with ({launched}); both are model names. notOffered yes: the account doesn't offer that model any more (HI-3655), so only choosing another model for the agent's connection (the account setup it runs on) helps; other: the CLI switched by itself (HI-2609), and a restart goes back." })
+function switchLine(s: ModelSwitch | undefined, provider: ProviderId): string | undefined {
+  if (!s) return undefined
+  const info = useStore.getState().providers[provider]
+  return tr(SWITCH_LINE, { notOffered: s.notOffered ? 'yes' : 'no', provider: providerDescriptor(provider).name, launched: modelIdName(provider, s.launched, info), running: modelIdName(provider, s.running, info) })
+}
 const NOTE = msg({ id: 'agents.settings.note', defaultMessage: 'Note', description: "Label of an agent's note (Agent Settings): what it is for, in the user's own words. Not its role in the workflow, which is a separate choice." })
 const NOTE_NONE = msg({ id: 'agents.settings.noteNone', defaultMessage: 'Optional: what it is for, in your words', description: "Placeholder of an agent's empty note (Agent Settings)." })
 const MCP_SERVERS = msg({ id: 'agents.dialog.mcpServers', defaultMessage: 'MCP servers', description: "A heading in Agent Settings, above the agent's MCP servers." })
@@ -629,7 +640,7 @@ export function AgentSettingsDialog() {
         )
       }
       cliLocked={agent.live ? { cli: current, why: tr(msg({ id: 'agents.settings.otherCliStopped', defaultMessage: "Another CLI's connection can be chosen once {agent} is stopped: its conversations stay with {cli}.", description: "Under the connection in Agent Settings of a running agent ({agent}) (HI-2108): only its own CLI's ({cli}: \"Claude Code\") connections are offered while it runs." }), { agent: agent.name, cli: providerDescriptor(current).name }) } : undefined}
-      note={[agent.live ? tr(msg({ id: 'agents.settings.appliesNext', defaultMessage: 'Changes apply the next time {agent} starts; the running session keeps its settings until then.', description: 'Under Agent Settings for a running agent ({agent}).' }), { agent: agent.name }) : undefined, gapsLine(current)].filter(Boolean).join(' ') || undefined}
+      note={[agent.live ? tr(msg({ id: 'agents.settings.appliesNext', defaultMessage: 'Changes apply the next time {agent} starts; the running session keeps its settings until then.', description: 'Under Agent Settings for a running agent ({agent}).' }), { agent: agent.name }) : undefined, switchLine(agent.live?.modelSwitch, current), gapsLine(current)].filter(Boolean).join(' ') || undefined}
       nameProblem={nameProblem}
       confirmSave={async (f) => {
         // Made Independent while on a lane or holding cards (HI-2670): asked first, naming them.

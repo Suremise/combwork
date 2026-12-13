@@ -427,6 +427,10 @@
     "defaultMessage": "{cli} now runs {running}, not {launched}, which its connection gave it. Restart the agent to go back to {launched}.",
     "description": "The notice that an agent runs another model (HI-2609): its coding agent ({cli}, e.g. Codex) changed model by itself or at a prompt of its own. {running} and {launched} are model names (\"GPT-6 Luna\"); its connection is the account Combwork started it on."
   },
+  "session.model.switchedNotOffered": {
+    "defaultMessage": "{launched} isn't offered by this account: {cli} runs {running} instead. Choose another model for its connection in Agent Settings.",
+    "description": "The notice that an agent runs another model (HI-3655) because the model its connection gave it ({launched}) isn't one the account offers any more, so its coding agent ({cli}, e.g. Antigravity CLI) runs its own default ({running}). Both are model names (\"Gemini 4 Hydrogen (High)\"). Agent Settings is a dialog's name."
+  },
   "session.model.switchedTitle": {
     "defaultMessage": "{agent} runs another model",
     "description": "A notice's title (HI-2609): an agent's coding agent now runs another model than Combwork started it with (its connection's). {agent} is the agent."

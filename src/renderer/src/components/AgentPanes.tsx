@@ -1465,6 +1465,12 @@ const MODEL_SWITCHED = msg({
   defaultMessage: "Launched with {launched}, its connection's model; {provider} now runs {running}. Restart the agent to go back to {launched}.",
   description: "The first paragraph of the hover of the model in a pane's footer, shown with a warning while the agent runs another model than Combwork started it with (HI-2609: Codex switched to a cheaper model at a prompt of its own). {launched} and {running} are model names (\"GPT-6 Astra\"), {provider} the coding agent (\"Codex\"); its connection is the account Combwork started it on."
 })
+/** The same, when the launched model isn't offered by the account (HI-3655): a restart wouldn't bring it back. */
+const MODEL_NOT_OFFERED = msg({
+  id: 'panes.footer.modelNotOffered',
+  defaultMessage: "{launched} isn't offered by this account: {provider} runs {running} instead. Choose another model for its connection in Agent Settings.",
+  description: "The first paragraph of the hover of the model in a pane's footer, shown with a warning while the agent runs another model (HI-3655) because the model Combwork started it with ({launched}) isn't one its account offers any more, so the coding agent ({provider}, e.g. \"Antigravity CLI\") runs its own default ({running}). Both are model names. Agent Settings is a dialog's name."
+})
 const COST_CLICK = msg({ id: 'panes.footer.costClick', defaultMessage: "Click to see this session's details in the Overview", description: "The last line of the hover of a pane footer's cost: what clicking does (the project's Overview tab)." })
 
 /** The footer's context: "ctx 42%", or its tokens while the context window's size isn't known ("ctx 120K", "ctx –"). */
@@ -1775,7 +1781,7 @@ export function PaneFooter({
   return (
     <div ref={footerRef} className="pane-footer-bar" data-fit={fit} onMouseDown={() => focusAgent(project.path, a.id)}>
       <Tooltip
-        content={<span style={{ whiteSpace: 'pre-line' }}>{`${switched ? `${tr(MODEL_SWITCHED, { launched: modelIdName(provider, switched.launched, pinfo), running: modelIdName(provider, switched.running, pinfo), provider: providerName(provider) })}\n\n` : ''}${tr(
+        content={<span style={{ whiteSpace: 'pre-line' }}>{`${switched ? `${tr(switched.notOffered ? MODEL_NOT_OFFERED : MODEL_SWITCHED, { launched: modelIdName(provider, switched.launched, pinfo), running: modelIdName(provider, switched.running, pinfo), provider: providerName(provider) })}\n\n` : ''}${tr(
           msg({
             id: 'panes.footer.modelTip',
             defaultMessage: '{chosenAs, select, none {} other {{model} · chosen as {chosenAs}. }}{provider} {effort, select, yes {model and effort} other {model}} {live, select, yes {of this session} other {for new sessions}}{reported, select, yes { (effort as the session reports it)} other {}}. Change them in {where}.',
