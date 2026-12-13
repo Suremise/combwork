@@ -39,7 +39,9 @@ const M = {
   baseUrl: msg({ id: 'settings.connections.server.baseUrl', defaultMessage: 'Base URL', description: "Label of a server connection's base URL (Settings → Accounts & Connections), such as https://api.deepseek.com/anthropic." }),
   key: msg({ id: 'settings.connections.server.key', defaultMessage: 'API key', description: "Label of a server connection's API key box (Settings → Accounts & Connections)." }),
   keyHint: msg({ id: 'settings.connections.server.keyHint', defaultMessage: "Stored encrypted for your Windows account, never shown again. The agent's commands can read it from their environment.", description: "Under a server connection's API key box: how Combwork keeps the key, and that an agent running on it can read it (it is in the agent's environment)." }),
-  keyLocal: msg({ id: 'settings.connections.server.keyLocal', defaultMessage: 'Not needed for a server on this PC.', description: "Under a server connection's API key box when its base URL is this computer (localhost): the key may be left empty." }),
+  keyLocal: msg({ id: 'settings.connections.server.keyLocal', defaultMessage: 'Not needed for a server on this PC or your local network.', description: "Under a server connection's API key box when its base URL is this computer (localhost) or a private network address (192.168.x.x, a .local name): the key may be left empty." }),
+  // HI-3648: plain http to another machine is allowed; a key going that way is said, never refused.
+  unencrypted: msg({ id: 'settings.connections.server.unencrypted', defaultMessage: 'This key is sent unencrypted to {host} (http://).', description: "A one-line warning in a server connection's dialogs (Add, Edit, its API key) when it has a key and its base URL is plain http:// to another computer ({host}: its host and port, \"192.168.1.20:8080\"): anyone on the network between could read the key. Saving is allowed." }),
   models: msg({ id: 'settings.connections.server.models', defaultMessage: 'Models', description: "Label of a server connection's model list (Settings → Accounts & Connections)." }),
   // HI-2682: a local model's limits, on its row.
   context: msg({ id: 'settings.connections.server.context', defaultMessage: 'Context size', description: "A field on a server connection's model (HI-2682): the context the model has on this server, in tokens. The same value as Server diagnostics' context size." }),
@@ -66,10 +68,10 @@ const M = {
   adding: msg({ id: 'settings.connections.add.adding', defaultMessage: 'Adding…', description: 'The confirm button of Add Connection while it adds the connection.' }),
   cancel: msg({ id: 'settings.connections.cancel', defaultMessage: 'Cancel', description: "A dialog's button in Settings → Accounts & Connections that closes it without changing anything." }),
   needName: msg({ id: 'settings.connections.add.needName', defaultMessage: 'Give it a name.', description: "Add Connection's error while the name box is empty." }),
-  needUrl: msg({ id: 'settings.connections.server.needUrl', defaultMessage: 'Give the base URL in full, starting with https:// (or http:// for this PC).', description: "A server connection form's error: the base URL is empty or can't be used." }),
+  needUrl: msg({ id: 'settings.connections.server.needUrl', defaultMessage: 'Give the base URL in full, starting with https:// or http://.', description: "A server connection form's error: the base URL is empty or can't be used." }),
   hostKey: msg({ id: 'settings.connections.server.hostKey', defaultMessage: '{host} · Key …{last4}', description: "A server connection's line in Settings → Accounts & Connections: its server's host, and its key by its last 4 characters ({last4})." }),
   hostNoKey: msg({ id: 'settings.connections.server.hostNoKey', defaultMessage: '{host} · No key', description: "A server connection's line: its server's host, with no key saved." }),
-  hostLocal: msg({ id: 'settings.connections.server.hostLocal', defaultMessage: '{host} · On this PC, no key', description: "A server connection's line: its server is on this computer and has no key (none needed)." }),
+  hostLocal: msg({ id: 'settings.connections.server.hostLocal', defaultMessage: '{host} · Local server, no key', description: "A server connection's line: its server is on this computer or the local network and has no key (none needed)." }),
   needsKey: msg({ id: 'settings.connections.server.needsKey', defaultMessage: 'Its server needs a key: agents on it are refused until one is added.', description: "A warning on a server connection with no key whose server isn't on this computer." }),
   setKey: msg({ id: 'settings.connections.server.setKey', defaultMessage: 'Add Key…', description: "Button on a server connection with no key: asks for one." }),
   replaceKey: msg({ id: 'settings.connections.server.replaceKey', defaultMessage: 'Replace Key…', description: "Button on a server connection with a key: asks for a new one in its place." }),
@@ -379,6 +381,7 @@ export function AddConnectionDialog({ clis, onClose, onSignIn }: { clis: readonl
             <label htmlFor="conn-key">{tr(M.key)}</label>
             <input id="conn-key" className="input" type="password" autoComplete="off" spellCheck={false} value={key} disabled={busy} onChange={(e) => setKey(e.target.value)} data-key-input />
             <div className="hint span2">{url.ok && url.local ? tr(M.keyLocal) : tr(M.keyHint)}</div>
+            {!!key && url.ok && url.unencrypted && <UnencryptedLine baseUrl={baseUrl} />}
             <label>{tr(M.models)}</label>
             <div>
               <ServerModelsEditor cli={cli} models={models} onChange={setModels} disabled={busy} />
@@ -396,8 +399,11 @@ export function AddConnectionDialog({ clis, onClose, onSignIn }: { clis: readonl
 }
 
 /** Asks a server connection's key, in a password box: sent once to main, cleared here as soon as it is saved. */
-function KeyDialog({ c, onClose }: { c: Account; onClose: () => void }) {
+function KeyDialog({ c, hasKey, onClose }: { c: Account; hasKey: boolean; onClose: () => void }) {
+  const url = parseBaseUrl(c.server?.baseUrl ?? '')
   const [key, setKey] = useState('')
+  // No key, no warning (HI-3648): only a key stored or typed would go over plain http.
+  const unencrypted = url.ok && url.unencrypted && (hasKey || !!key)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const save = async (): Promise<void> => {
@@ -430,12 +436,18 @@ function KeyDialog({ c, onClose }: { c: Account; onClose: () => void }) {
       <label className="dialog-field-label" htmlFor="server-key">{tr(M.key)}</label>
       <input id="server-key" className="input" type="password" autoComplete="off" spellCheck={false} autoFocus value={key} disabled={busy} onChange={(e) => setKey(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && key && void save()} data-key-input />
       <div className="hint">{tr(M.keyHint)}</div>
+      {unencrypted && <UnencryptedLine baseUrl={c.server!.baseUrl} />}
     </Modal>
   )
 }
 
+/** HI-3648: a key that would go over plain http to another machine, said in one line (never a refusal). */
+function UnencryptedLine({ baseUrl }: { baseUrl: string }) {
+  return <div className="account-warning span2" data-warning="unencrypted"><Icon name="warning" /> {tr(M.unencrypted, { host: hostOf(baseUrl) })}</div>
+}
+
 /** Changes a server connection's base URL and models; another server's URL removes its key (said before saving). */
-function EditServerDialog({ c, onClose }: { c: Account; onClose: () => void }) {
+function EditServerDialog({ c, hasKey, onClose }: { c: Account; hasKey: boolean; onClose: () => void }) {
   const [baseUrl, setBaseUrl] = useState(c.server?.baseUrl ?? '')
   const [models, setModels] = useState<ServerModel[]>(c.server?.models ?? [])
   const [busy, setBusy] = useState(false)
@@ -476,6 +488,8 @@ function EditServerDialog({ c, onClose }: { c: Account; onClose: () => void }) {
         <label htmlFor="edit-url">{tr(M.baseUrl)}</label>
         <input id="edit-url" className="input" value={baseUrl} disabled={busy} spellCheck={false} onChange={(e) => setBaseUrl(e.target.value)} />
         {moves && <div className="account-warning span2"><Icon name="warning" /> {tr(M.moveWarn)}</div>}
+        {/* The key it keeps (same server) would go over plain http: said. A move removes it, so nothing to say. */}
+        {hasKey && !moves && url.ok && url.unencrypted && <UnencryptedLine baseUrl={baseUrl} />}
         <label>{tr(M.models)}</label>
         <ServerModelsEditor
           cli={c.provider}
@@ -534,8 +548,8 @@ export function ServerConnectionDetail({ c, keyLast4, needsSetUp, onSetUp }: { c
         {/* Set Up is a sign-in CLI's first-run screens (HI-1870): a server-only CLI has none (HI-3197). */}
         {features.setUp && <button className={needsSetUp ? 'btn primary small' : 'btn subtle small'} data-set-up onClick={() => onSetUp(c.id)}>{tr(M.setUp)}</button>}
       </div>
-      {dialog === 'key' && <KeyDialog c={c} onClose={() => setDialog(null)} />}
-      {dialog === 'edit' && <EditServerDialog c={c} onClose={() => setDialog(null)} />}
+      {dialog === 'key' && <KeyDialog c={c} hasKey={!!keyLast4} onClose={() => setDialog(null)} />}
+      {dialog === 'edit' && <EditServerDialog c={c} hasKey={!!keyLast4} onClose={() => setDialog(null)} />}
       {dialog === 'check' && <ServerDiagnosticsDialog c={c} onClose={() => setDialog(null)} />}
     </div>
   )

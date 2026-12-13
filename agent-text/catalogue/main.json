@@ -609,13 +609,8 @@
     "note": "An error saving a server connection's base URL (Settings → Accounts & Connections): it can't be read as a URL.",
     "audience": "both"
   },
-  "main.server.url.remoteHttp": {
-    "text": "A server on another computer needs https://. Plain http:// is only for a server on this PC (localhost).",
-    "note": "An error saving a server connection's base URL: it uses http:// to a server that isn't on this computer, which would send the key unencrypted.",
-    "audience": "both"
-  },
   "main.server.url.scheme": {
-    "text": "The URL must start with https:// (or http:// for a server on this PC).",
+    "text": "The URL must start with https:// or http://.",
     "note": "An error saving a server connection's base URL: it isn't http or https.",
     "audience": "both"
   },
