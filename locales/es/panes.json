@@ -266,5 +266,6 @@
   "panes.watchCell.agents": "fin del turno de {agents}",
   "panes.watchCell.cardsInto": "{cards} → {column}",
   "panes.worktree.toMerge": "Por fusionar: {work}",
-  "panes.footer.modelSwitched": "Iniciado con {launched}, el modelo de su conexión; {provider} usa ahora {running}. Reinicia el agente para volver a {launched}."
+  "panes.footer.modelSwitched": "Iniciado con {launched}, el modelo de su conexión; {provider} usa ahora {running}. Reinicia el agente para volver a {launched}.",
+  "panes.footer.modelNotOffered": "Esta cuenta no ofrece {launched}: {provider} usa {running} en su lugar. Elige otro modelo para su conexión en Configuración del agente."
 }

@@ -572,9 +572,6 @@
   "main.server.url.invalid": {
     "placeholders": {}
   },
-  "main.server.url.remoteHttp": {
-    "placeholders": {}
-  },
   "main.server.url.scheme": {
     "placeholders": {}
   },

@@ -1,11 +1,11 @@
 // Compressed transcript backups (#1110): one reader for plain and gzipped transcripts (whole lines, from an offset), a
 // first line read without decompressing the rest, compression and decompression that never leave a half-written file,
 // and the size before compression from a gzip's trailer.
-import { existsSync, readFileSync, writeFileSync } from 'fs'
+import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { gzipSync } from 'zlib'
 import { describe, expect, it } from 'vitest'
-import { compressFile, decompressTo, expandBackup, gzSize, isGz, readBytes, readFirstLineOf, readTranscript } from '../src/main/transcriptFiles'
+import { compressFile, decompressTo, expandBackup, fileIdentity, gzSize, isGz, readBytes, readFirstLineOf, readTranscript } from '../src/main/transcriptFiles'
 import { tempDir } from './tempDir'
 
 const lines = Array.from({ length: 3000 }, (_, i) => JSON.stringify({ type: 'assistant', i, text: 'x'.repeat(i % 97) })).join('\n') + '\n'
@@ -108,5 +108,25 @@ describe('transcript files', () => {
     writeFileSync(plain, 'newer\n')
     await expandBackup(plain)
     expect([readFileSync(plain, 'utf8'), existsSync(plain + '.gz')]).toEqual(['newer\n', false])
+  })
+
+  it('tells a file renamed over another apart by its creation time where the filesystem gives it the same file id (HI-3659)', async () => {
+    const dir = tempDir('cw-transcript-files-')
+    const file = join(dir, 't.jsonl')
+    writeFileSync(file, 'a\n')
+    const before = statSync(file)
+    // A replacement created later than the first file (polled, never a sleep): each try is a new file, as rewriting one
+    // keeps its creation time.
+    let tries = 0
+    let next = ''
+    await expect.poll(() => (next = join(dir, `next-${tries++}.jsonl`), writeFileSync(next, 'b\n'), statSync(next).birthtimeMs > before.birthtimeMs)).toBe(true)
+    renameSync(next, file)
+    const after = statSync(file)
+    expect(fileIdentity(after)).not.toBe(fileIdentity(before))
+    // CI's Windows runner gave the renamed file the old one's file id: its creation time still differs.
+    expect(fileIdentity({ dev: after.dev, ino: before.ino, birthtimeMs: after.birthtimeMs })).not.toBe(fileIdentity(before))
+    expect(fileIdentity(statSync(file))).toBe(fileIdentity(after))
+    // The same with fixed values: one file id, two creation times.
+    expect(fileIdentity({ dev: 7, ino: 42, birthtimeMs: 1000.5 })).not.toBe(fileIdentity({ dev: 7, ino: 42, birthtimeMs: 1000.6 }))
   })
 })

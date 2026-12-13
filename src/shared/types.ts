@@ -2768,6 +2768,11 @@ export type StartedSession = LiveSessionState & { startedFresh?: FreshReason }
 export interface ModelSwitch {
   launched: string
   running: string
+  /**
+   * The launched model isn't offered by the account it ran on (HI-3655, `notOfferedBy`): the CLI ran another in its place,
+   * so a restart wouldn't bring it back; the text says to choose another model instead. Absent: it may come back.
+   */
+  notOffered?: true
 }
 
 export interface LiveSessionState {

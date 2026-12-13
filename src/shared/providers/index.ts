@@ -250,6 +250,16 @@ export interface ProviderHooksCaps {
    */
   remoteHookPolicy?: boolean
 }
+
+/** What the CLI's model catalogue says about the models it runs. Absent: nothing more than what it lists. */
+export interface ProviderModelsCaps {
+  /**
+   * Its catalogue lists every model the account runs (HI-3655: agy runs its own default for any other, ignoring --model
+   * and --effort): a saved model the account's catalogue doesn't list is marked "not offered by this account"
+   * (`notOfferedBy`). Absent where a CLI accepts models it doesn't list (Claude Code's pinned ids).
+   */
+  catalogComplete?: boolean
+}
 /**
  * What a provider's CLI can do, in parts (HI-3201): a part only where it has any of it, each absent part none of it
  * (no booleans to set false, no lists to leave empty).
@@ -262,6 +272,7 @@ export interface ProviderCapabilities {
   compaction?: ProviderCompactionCaps
   background?: ProviderBackgroundCaps
   hooks?: ProviderHooksCaps
+  models?: ProviderModelsCaps
   /**
    * The CLI signs in on a GitHub host (HI-2779: Copilot): it follows the workspace's and project's GitHub host settings,
    * and Provider Setup checks its sign-in per host in use (AgentInstallInfo.hostChecks), with Sign in per host.

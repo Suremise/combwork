@@ -1134,6 +1134,16 @@
     "note": "An advanced setting's title (Settings → Advanced), listed under its CLI or Combwork.",
     "audience": "both"
   },
+  "settings.advanced.codex.prompt.drawnSettleMs.desc": {
+    "text": "How long Combwork waits after Codex, busy when Combwork typed a line, shows that line in its prompt, before pressing Enter. Codex takes an Enter that comes just after it read the line as a new line rather than sending it; too short, the line stays in Codex's prompt until Combwork presses Enter again later.",
+    "note": "What the advanced setting \"Typed line: pause once drawn\" is for, and what goes wrong when it is wrong (Settings → Advanced). Its unit is milliseconds.",
+    "audience": "both"
+  },
+  "settings.advanced.codex.prompt.drawnSettleMs.title": {
+    "text": "Typed line: pause once drawn",
+    "note": "An advanced setting's title (Settings → Advanced), listed under its CLI or Combwork.",
+    "audience": "both"
+  },
   "settings.advanced.codex.prompt.newlineKey.altEnter": {
     "text": "Alt+Enter",
     "note": "A choice of the advanced setting \"Typed prompts: line breaks\": Combwork presses Alt+Enter for each line break (a key: name it as your language does).",

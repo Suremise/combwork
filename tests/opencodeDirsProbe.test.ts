@@ -10,6 +10,8 @@ const require = createRequire(import.meta.url)
 type Tool = { name: string; status: string | null; result: string; input?: { path?: string; filePath?: string } | null }
 const probe = require('./e2e/opencodeDirsProbe.cjs') as {
   toolsOfTurn: (messages: object[], nonce: string) => Tool[] | null
+  turnOver: (messages: object[], nonce: string) => boolean
+  replyAgents: (messages: object[]) => (string | null)[]
   ended: (t: Tool) => boolean
   readOf: (file: string) => (tools: Tool[]) => Tool | null
   writeOf: (file: string) => (tools: Tool[]) => Tool | null
@@ -71,6 +73,30 @@ describe("opencodereal-dirs: a run that proves nothing isn't a pass", () => {
     expect(skipped).not.toHaveProperty('ok')
     expect(run({ failed: 1, inconclusive: ['x'] })).toMatchObject({ ok: false })
     expect(run({ failed: 0, inconclusive: [] })).toEqual({ ok: true, failed: [] })
+  })
+})
+
+describe("opencodereal-dirs: a turn that ended with no tool call (HI-3661)", () => {
+  const idle = { type: 'idle', outcome: 'succeeded' }
+  const said = { type: 'assistant', content: [{ type: 'text', text: 'I am in Plan mode and cannot write files.' }] }
+  it("is over at its idle message, before the next prompt's; not while it runs, nor at another turn's end", () => {
+    expect(probe.turnOver([], 'nonce-6')).toBe(false)
+    expect(probe.turnOver([user('nonce-6')], 'nonce-6')).toBe(false)
+    expect(probe.turnOver([user('nonce-6'), said], 'nonce-6')).toBe(false)
+    expect(probe.turnOver([user('nonce-6'), said, idle], 'nonce-6')).toBe(true)
+    expect(probe.turnOver([user('nonce-6'), user('nonce-7'), said, idle], 'nonce-6')).toBe(false)
+  })
+  it("names the OpenCode agent each reply came from: the user's messages and the turn's end aren't replies", () => {
+    expect(probe.replyAgents([user('nonce-9'), { ...said, agent: 'plan' }, idle, { type: 'assistant', content: [] }])).toEqual(['plan', null])
+  })
+  it("ends the wait for a write there was none of, at once: the record's tools for the turn, none", async () => {
+    const stages = [[user('nonce-8')], [user('nonce-8'), said], [user('nonce-8'), said, idle]]
+    let reads = 0
+    const read = () => stages[Math.min(reads++, stages.length - 1)]
+    const writeEnded = probe.writeOf(FILE)
+    const got = await probe.turnTools(read, 'nonce-8', (tools) => !!writeEnded(tools) || probe.turnOver(stages[Math.min(reads - 1, stages.length - 1)], 'nonce-8'), until, HUNG_MS)
+    expect(got).toEqual([])
+    expect(reads).toBe(3)
   })
 })
 

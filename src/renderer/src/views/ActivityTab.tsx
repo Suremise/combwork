@@ -204,7 +204,7 @@ export function ActivityTab({ project }: { project: ProjectInfo }) {
         const l = a.live
         if (!l) return { id: a.id, name: a.name, live: null }
         const state = agentState(l)
-        return { id: a.id, name: a.name, live: { sessionId: l.sessionId, sessionName: l.sessionName, startedAt: l.startedAt, status: l.status, text: statusText(l), working: state === 'working', waiting: state === 'waiting', failed: state === 'stalled', ...(l.modelSwitch ? { modelSwitch: { launched: l.modelSwitch.launched, running: l.modelSwitch.running, provider: l.provider } } : {}) } }
+        return { id: a.id, name: a.name, live: { sessionId: l.sessionId, sessionName: l.sessionName, startedAt: l.startedAt, status: l.status, text: statusText(l), working: state === 'working', waiting: state === 'waiting', failed: state === 'stalled', ...(l.modelSwitch ? { modelSwitch: { launched: l.modelSwitch.launched, running: l.modelSwitch.running, ...(l.modelSwitch.notOffered ? { notOffered: true as const } : {}), provider: l.provider } } : {}) } }
       }),
     // Taken in at a tick that saw them change, and when an agent is added or removed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -661,7 +661,7 @@ export function PartView({ project, part: p, many, selected, onSelect, showOwn, 
       ))}
       {p.modelSwitch && (
         // Another model than it was launched with (HI-2609), while that lasts: its footer marks it too.
-        <div className="activity-row act-waiting" data-model-switch="yes" title={tr(M.modelSwitchTip)}>
+        <div className="activity-row act-waiting" data-model-switch="yes" title={tr(p.modelSwitch.notOffered ? M.modelNotOfferedTip : M.modelSwitchTip)} data-not-offered={p.modelSwitch.notOffered ? 'yes' : undefined}>
           <Icon name="warning" />
           <div className="activity-row-text">
             <div className="activity-row-title">{tr(M.modelSwitch, { launched: modelIdName(p.modelSwitch.provider, p.modelSwitch.launched, null), running: modelIdName(p.modelSwitch.provider, p.modelSwitch.running, null) })}</div>
@@ -923,6 +923,7 @@ const M = {
   blockAsked: msg({ id: 'activity.block.asked', defaultMessage: '{other, select, yes {Edit waiting for your OK: {file} is locked by an agent of another project} other {Edit waiting for your OK: {file} is locked by agent {holder}}}', description: "In the Activity tab, under Now: Combwork's file lock (Ask me) holds the agent's edit of a file another agent is editing until the user allows it. {file} is the file's path; {holder} the agent editing it." }),
   modelSwitch: msg({ id: 'activity.modelSwitch', defaultMessage: 'Model changed: {launched} → {running}', description: 'In the Activity tab, under Now (HI-2609): the agent runs another model ({running}) than Combwork started it with ({launched}), its connection\'s. Both are model names ("GPT-6 Astra"); keep the arrow.' }),
   modelSwitchTip: msg({ id: 'activity.modelSwitch.tip', defaultMessage: "Its coding agent changed model by itself or at a prompt of its own. Shown while it runs the other model; restart the agent to go back to its connection's.", description: 'Tooltip on the "Model changed" row in the Activity tab (HI-2609). Its connection is the account Combwork started the agent on.' }),
+  modelNotOfferedTip: msg({ id: 'activity.modelNotOffered.tip', defaultMessage: "Its connection's model isn't offered by this account, so its coding agent runs another in its place. Choose another model for its connection in Agent Settings: a restart wouldn't bring it back.", description: 'Tooltip on the "Model changed" row in the Activity tab (HI-3655), when the model Combwork started the agent with is not one its account offers any more. Its connection is the account Combwork started the agent on; Agent Settings is a dialog\'s name.' }),
   blockFor: msg({ id: 'activity.block.for', defaultMessage: "Combwork's file lock · {time}", description: 'The second line of a lock block in the Activity tab: what blocked the edit, and for how long it has stood ({time}, such as "2 min").' }),
   blockTip: msg({ id: 'activity.block.tip', defaultMessage: "Shown while the lock stands: it goes once the other agent finishes, the agent tries again or moves on, or its turn ends. Its history is in the agent's ⋯ → Hooks…", description: 'Tooltip on a lock block in the Activity tab. ⋯ → Hooks… is the agent menu item: keep the arrow and the dots.' }),
   notRunning: msg({ id: 'activity.notRunning', defaultMessage: 'Not running', description: "In the Activity tab, under Now, for an agent that isn't running." }),

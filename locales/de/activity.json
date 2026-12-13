@@ -77,6 +77,7 @@
   "activity.map.toggleMap": "Karte",
   "activity.modelSwitch": "Modell gewechselt: {launched} → {running}",
   "activity.modelSwitch.tip": "Sein Coding-Agent hat das Modell von sich aus oder bei einer eigenen Frage gewechselt. Zu sehen, solange er das andere Modell nutzt; starte den Agenten neu, um zum Modell seiner Verbindung zurückzukehren.",
+  "activity.modelNotOffered.tip": "Das Modell seiner Verbindung wird von diesem Konto nicht angeboten, daher nutzt sein Coding-Agent ein anderes an seiner Stelle. Wähle in den Agent-Einstellungen ein anderes Modell für seine Verbindung: Ein Neustart bringt es nicht zurück.",
   "activity.noPrompt": "(kein Prompt-Text)",
   "activity.notEnded": "{why, select, notOwn {{label} gehört nicht mehr zu den Prozessen dieses Agenten: Nichts wurde beendet.} cli {{label} ist die CLI des Agenten: Zum Beenden „Stoppen“ verwenden.} other {{label} konnte nicht beendet werden und läuft womöglich noch.}}",
   "activity.notRunning": "Läuft nicht",

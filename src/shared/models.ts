@@ -414,7 +414,33 @@ export function modelSwitched(provider: ProviderId, launched: { model: string | 
   if (!launched?.own || !launched.model?.trim() || !running?.trim()) return null
   const given = dialectModelId(provider, info, launched.model)
   if (!given) return null
-  return modelIdentity(given) === modelIdentity(running) ? null : { launched: given, running: running.trim() }
+  if (modelIdentity(given) === modelIdentity(running)) return null
+  return { launched: given, running: running.trim(), ...(notOfferedBy(provider, info, launched.model) ? { notOffered: true as const } : {}) }
+}
+
+/**
+ * Whether the account doesn't offer a model (HI-3655): only for a CLI whose catalogue lists every model it runs
+ * (`capabilities.models.catalogComplete`), and only from a catalogue that CLI gave, with models in it: no catalogue, a
+ * failed or empty read, or a CLI that runs models it doesn't list (Claude Code's pinned ids) never says so. The model
+ * is looked up as `catalogModel` does (an id or an alias, its resolved id).
+ */
+export function notOfferedBy(provider: ProviderId, info: Info, model: string | null | undefined): boolean {
+  if (!model?.trim() || !providerDescriptor(provider).capabilities.models?.catalogComplete) return false
+  if (!info?.catalog?.models?.length) return false
+  return !catalogModel(info, model)
+}
+
+/**
+ * The id of a model a CLI reports only by its display name (HI-3655: agy's status line), by an exact match of the
+ * catalogue's own labels: the CLI's names, never one derived from an id. Null with no match, or when the labels matching
+ * it name more than one model (two models can share a name): such a report decides nothing.
+ */
+export function catalogIdOfName(info: Info, name: string | null | undefined): string | null {
+  const n = name?.trim()
+  if (!n || !info?.catalog) return null
+  const ids = info.catalog.models.filter((m) => m.label.trim() === n).map((m) => (m.resolved ?? m.value).trim())
+  const kinds = new Set(ids.map(modelIdentity))
+  return kinds.size === 1 ? ids[0] : null
 }
 
 /** A model ID for a dialect file, as the dialog saves it (HI-2523), and what Combwork made of what was typed. */

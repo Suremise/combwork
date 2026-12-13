@@ -266,5 +266,6 @@
   "panes.watchCell.agents": "Fim de {agents}",
   "panes.watchCell.cardsInto": "{cards} → {column}",
   "panes.worktree.toMerge": "Para fazer merge: {work}",
-  "panes.footer.modelSwitched": "Iniciado com {launched}, o modelo da conexão; o {provider} agora usa {running}. Reinicie o agente para voltar a {launched}."
+  "panes.footer.modelSwitched": "Iniciado com {launched}, o modelo da conexão; o {provider} agora usa {running}. Reinicie o agente para voltar a {launched}.",
+  "panes.footer.modelNotOffered": "Esta conta não oferece {launched}: o {provider} usa {running} no lugar. Escolha outro modelo para a conexão em Configurações do agente."
 }

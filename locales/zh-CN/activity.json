@@ -77,6 +77,7 @@
   "activity.map.toggleMap": "地图",
   "activity.modelSwitch": "模型已更换：{launched} → {running}",
   "activity.modelSwitch.tip": "它的编程智能体自行或在它自己的提问中更换了模型。只要它在用另一个模型就会显示；重启智能体即可回到其连接的模型。",
+  "activity.modelNotOffered.tip": "此账户不提供其连接的模型，因此它的编程智能体改用了另一个模型。请在“智能体设置”中为其连接选择其他模型：重启并不能换回来。",
   "activity.noPrompt": "（提示词无文本）",
   "activity.notEnded": "{why, select, notOwn {{label} 已不再是此智能体的进程：未结束任何进程。} cli {{label} 是智能体的 CLI：请用“停止”来结束它。} other {无法结束 {label}：它可能仍在运行。}}",
   "activity.notRunning": "未运行",

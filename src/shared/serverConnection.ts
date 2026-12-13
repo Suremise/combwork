@@ -24,8 +24,13 @@ export const KEY_MAX = 512
 export const LISTED_MAX = 500
 export const MODEL_ID_MAX = 200
 
-export type BaseUrlProblem = 'invalid' | 'scheme' | 'userinfo' | 'extra' | 'remoteHttp'
-export type BaseUrl = { ok: true; url: string; origin: string; local: boolean } | { ok: false; why: BaseUrlProblem }
+export type BaseUrlProblem = 'invalid' | 'scheme' | 'userinfo' | 'extra'
+/**
+ * A base URL taken (HI-3648): `local`, its server is this PC or on a private network (isLoopbackHost, isPrivateHost: it
+ * may go without a key, and its sessions are free); `thisPc`, this PC alone (isLoopbackHost); `unencrypted`, `http:` to another machine,
+ * where a key would travel in plain text (said, never refused).
+ */
+export type BaseUrl = { ok: true; url: string; origin: string; local: boolean; thisPc: boolean; unencrypted: boolean } | { ok: false; why: BaseUrlProblem }
 
 /**
  * Whether a URL's host is this machine: `localhost`, an IPv4 address in 127.0.0.0/8 (as the URL parser writes it, so
@@ -40,8 +45,29 @@ export function isLoopbackHost(hostname: string): boolean {
 }
 
 /**
- * A base URL as kept (HI-1772): `https:`, or `http:` to this machine; no user name or password, query or fragment (a key
- * pasted into one would be kept in config). Its trailing slashes dropped.
+ * Whether a URL's host is on a private network (HI-3648): an IPv4 address in 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16,
+ * link-local 169.254.0.0/16 or CGNAT 100.64.0.0/10 (Tailscale's), an IPv6 unique local (fc00::/7) or link-local
+ * (fe80::/10) address, or a `.local` name (mDNS). Public addresses and other names aren't.
+ */
+export function isPrivateHost(hostname: string): boolean {
+  const h = hostname.toLowerCase()
+  if (/^[^.]+(\.[^.]+)*\.local$/.test(h)) return true
+  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h)
+  if (v4) {
+    const [a, b, ...rest] = v4.slice(1).map(Number)
+    if (a > 255 || b > 255 || rest.some((x) => x > 255)) return false
+    return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127)
+  }
+  const v6 = /^\[([0-9a-f]{1,4}):[0-9a-f:.]*\]$/.exec(h)
+  if (!v6) return false
+  const first = parseInt(v6[1], 16)
+  return (first & 0xfe00) === 0xfc00 || (first & 0xffc0) === 0xfe80
+}
+
+/**
+ * A base URL as kept (HI-1772): `https:` or `http:` to any host (HI-3648: plain http to another machine is the user's
+ * choice, said where a key would go that way); no user name or password, query or fragment (a key pasted into one would
+ * be kept in config). Its trailing slashes dropped.
  */
 export function parseBaseUrl(raw: string): BaseUrl {
   let u: URL
@@ -54,10 +80,9 @@ export function parseBaseUrl(raw: string): BaseUrl {
   if (u.username || u.password) return { ok: false, why: 'userinfo' } // i18n-ignore: a reason's code, not text
   if (u.search || u.hash || raw.includes('?') || raw.includes('#')) return { ok: false, why: 'extra' } // i18n-ignore: a reason's code, not text
   if (!u.hostname) return { ok: false, why: 'invalid' } // i18n-ignore: a reason's code, not text
-  const local = isLoopbackHost(u.hostname)
-  if (u.protocol === 'http:' && !local) return { ok: false, why: 'remoteHttp' } // i18n-ignore: a reason's code, not text
+  const thisPc = isLoopbackHost(u.hostname)
   const path = u.pathname.replace(/\/+$/, '')
-  return { ok: true, url: `${u.origin}${path}`, origin: u.origin, local }
+  return { ok: true, url: `${u.origin}${path}`, origin: u.origin, local: thisPc || isPrivateHost(u.hostname), thisPc, unencrypted: u.protocol === 'http:' && !thisPc }
 }
 
 /** The origin a base URL's key is bound to; null when it isn't a base URL Combwork takes. */

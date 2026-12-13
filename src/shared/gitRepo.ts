@@ -201,6 +201,8 @@ export interface GitRepoInfo {
   defaultBranch?: string | null
   /** The remote branches with their state (#1642), as remoteBranches. */
   remoteRows?: GitRemoteBranchRow[]
+  /** Every local branch's name, newest first, never capped as `branches` is: what Push to… can push (HI-3646). */
+  localNames?: string[]
 }
 
 export interface GitCommitRow {

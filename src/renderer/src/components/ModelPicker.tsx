@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { fmt, msg, tr } from '@shared/i18n'
 import { providerDescriptor, shownText, type ModelOption } from '@shared/providers'
 import { modelLabel } from '@shared/defaults'
-import { connectionModels, effortName, infoAt, modelCaps, modelGroups } from '@shared/models'
+import { connectionModels, effortName, infoAt, modelCaps, modelGroups, notOfferedBy } from '@shared/models'
 import type { Account, ProviderId } from '@shared/types'
 import { useLanguage, useStore } from '../store'
 import { Icon } from './ui'
@@ -82,6 +82,12 @@ export function ModelPicker({ provider, value, base, onChange, connection, proje
           }}
           onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
         />
+      )}
+      {/* A model the account's complete catalogue doesn't list (HI-3655): kept as chosen, but the CLI would run its own default. */}
+      {value !== base.value && notOfferedBy(provider, info, value) && (
+        <div className="hint warn" data-not-offered>
+          {tr(msg({ id: 'agents.picker.modelNotOffered', defaultMessage: 'Not offered by this account: {provider} runs its own default model instead.', description: "Under the model picker (HI-3655), when the chosen model isn't one the account offers (its coding agent's own model list doesn't have it): the coding agent ({provider}, e.g. \"Antigravity CLI\") ignores it and runs its default model." }), { provider: p.name })}
+        </div>
       )}
       {hasOlder && (
         <a className="model-picker-older" onClick={() => setShowOlder(!showOlder)}>

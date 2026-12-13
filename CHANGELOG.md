@@ -1,5 +1,20 @@
 # Release Notes
 
+## 1.8.1 — 2026-12-13
+
+### Fixed
+
+- **An Antigravity agent on a model its account no longer offers is flagged** (HI-3655). Antigravity runs its own default model in place of one `agy models` doesn't list, and ignores the effort you chose, without saying so: agents set up on Gemini 3.8 Flash ran on Gemini 4 Hydrogen (High) once the service retired it. Combwork now marks the agent as running another model (its footer, **Activity** and **Agent Settings**, and a notification once), says the account doesn't offer its connection's model, and that you need to choose another one. The connection's model list marks such a model *Not offered by this account*.
+- **A wake typed into a busy Codex is sent at its first Enter again** (HI-3654). Codex 0.177.4 takes an Enter that comes just after it reads a line in one go as a new line, so a wake Combwork typed while Codex was busy for a moment stayed in its prompt until Combwork pressed Enter again 30 seconds later. Combwork now pauses briefly once such a line shows before pressing Enter (**Settings → Advanced**, Codex → **Typed line: pause once drawn**).
+- **An Antigravity transcript replaced by another of the same size and time is read again on any drive** (HI-3659). Combwork told such a replacement apart by its file ID, which some drives give the new file the same as the old one's; there the conversation view and usage kept the old file's content until the transcript next changed. Combwork now also compares the file's creation time.
+- **The Assistant's restart notice names a version change only when there was one** (HI-3644). After a restart on the same version, agents offered to resume on an older version and left unanswered were named as expired with that older version, as if Combwork had just been updated from it. The notice now compares with the version that ran before this start.
+### Changed
+
+- **A server account can use plain http to another machine** (HI-3648). Its base URL could be `http://` only to this PC, so a model server on another PC on your network needed an SSH tunnel or a TLS proxy. Now `http://` to any machine is accepted. Where a key would be sent that way, the dialog says so in one line, and it still saves. A server on a private network (such as 192.168.x.x, 10.x.x.x, a Tailscale address or a `.local` name) now counts as local, like one on this PC: it needs no key, and its conversations are free (local).
+### Added
+
+- **Push any local branch from Branches & remotes** (HI-3646). **Push to…** now lists your local branches, the folder's own chosen by default, besides **All branches and tags**, and each branch in **Branches** with commits to push, or tracking nothing, has a **Push** button that opens it with that branch and the remote it tracks chosen. A release branch can be pushed from the window while the folder stays on `main`, without pushing every other branch too. As before, a push is never forced and never changes what a branch tracks.
+
 ## 1.8.0 — 2026-12-01
 
 ### Fixed

@@ -81,6 +81,7 @@ export const setTimingsForTests = (o: { readyMs?: number | null; stopMs?: number
 /** Reads the record at start (once, before the unexpected-close notice decides what it resumes): open entries only. */
 export function loadRestartRecord(file = recordFile()): RestartRecord | null {
   record = null
+  lastRanOn = null
   if (!existsSync(file)) return null
   try {
     record = parseRecord(readFileSync(file, 'utf8'))
@@ -88,10 +89,17 @@ export function loadRestartRecord(file = recordFile()): RestartRecord | null {
   } catch (e) {
     log.warn('Reading the restart record', e)
   }
+  lastRanOn = record?.ranOn ?? null
   if (record) record = atStart(record, Date.now())
   loadedAt = Date.now()
   return record
 }
+
+/**
+ * The version that ran before this start, as the record says (HI-3644: its `ranOn`; an installer's ended run, its marker's):
+ * what the Assistant's notice names as the version change. Null when unknown (a record from before 1.8.1): no change named.
+ */
+let lastRanOn: string | null = null
 
 /** When this start read the record: the stall hold of entries not queued yet counts from then. */
 let loadedAt: number | null = null
@@ -104,6 +112,7 @@ const policy = (): RestartReason => record?.reason ?? 'quit'
 
 /** Writes the record as it is now (removed once nothing in it is open), after any write under way. */
 function save(): Promise<void> {
+  if (record) record.ranOn = app.getVersion()
   const snapshot = record && recordOpen(record) ? `${JSON.stringify(record, null, 2)}\n` : null
   writes = writes.then(async () => {
     const file = recordFile()
@@ -290,6 +299,7 @@ export function adoptInstalledRun(agents: readonly RunningAgent[], from: string,
     .filter((a) => !!a.sessionId && !ownsResume(a.projectPath, a.agentId))
     .map((a) => ({ workspace: a.workspace, projectPath: a.projectPath, project: a.project, agentId: a.agentId, agentName: a.agentName, provider: a.provider, sessionId: a.sessionId!, ...(a.sessionName ? { sessionName: a.sessionName } : {}), status: 'unknown', from, at, state: 'pending', changedAt: new Date().toISOString() })) // i18n-ignore: the record's values, not text
   if (!entries.length) return
+  lastRanOn = from
   record = mergeSnapshot(record, entries, 'install')
   void save()
   log.info(`The last run (Combwork ${from}) was ended for an install without being asked to close: ${entries.length} agent(s) recorded to resume`)
@@ -826,8 +836,8 @@ async function tellAssistants(resumed: readonly RestartEntry[], not: readonly Re
   for (const [ws, r] of byWs) {
     const home = assistantHome(ws)
     if (!existsSync(join(dataFolder(home), 'project.json'))) continue
-    const first = r.resumed[0] ?? r.not[0]
-    const versions = first.from && first.from !== app.getVersion() ? ` (${first.from} → ${app.getVersion()})` : ''
+    // The run before this start, not an entry's close (HI-3644): an offer left unanswered keeps the version it was made on.
+    const versions = lastRanOn && lastRanOn !== app.getVersion() ? ` (${lastRanOn} → ${app.getVersion()})` : ''
     const resumedList = r.resumed.map((e) => `${e.agentName} (${e.project})`).join(', ')
     const body = inDialectOf({ projectPath: home, agentId: ASSISTANT_AGENT_ID }, () => say(T.assistant, { quit: policy() === 'quit' ? 'yes' : 'no', versions, hasResumed: resumedList ? 'yes' : 'no', resumed: resumedList, hasNot: r.not.length ? 'yes' : 'no', not: r.not.map((e) => `${e.agentName} (${e.project}): ${e.state}${e.why ? `, ${e.why}` : ''}`).join('; ') }))
     await leaveDelivery(home, { agentId: ASSISTANT_AGENT_ID, kind: 'control', from: COMBWORK, body }).catch((e) => log.warn('telling the Assistant what was resumed after the restart', e))

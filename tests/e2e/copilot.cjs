@@ -154,11 +154,15 @@ const check = (name, ok, extra = '') => {
     check('A: holds a.ts', ((await live(a.id))?.lockedFiles ?? []).some((f) => /a\.ts$/i.test(f)), JSON.stringify((await live(a.id))?.lockedFiles))
     await page.screenshot({ path: path.join(lib.WORK, 'copilot-1-permission.png') })
 
-    // B edits the same file while A holds it: Combwork's lock (block) refuses it, in Copilot's own words.
+    // B edits the same file while A holds it: Combwork's lock (block) refuses it, in Copilot's own words. Read from the
+    // refused tool call in B's events.jsonl, not the screen (HI-3652): 1.0.125 draws a refused edit as "Edit a.ts · failed",
+    // where 1.0.115 printed the hook's reason.
     const sb = await startAndTrust(b)
     await send(b.id, 'edit a.ts probe other', ['working', 'finished'])
-    const denied = await lib.until(async () => /Denied by preToolUse hook: Cop A is editing a\.ts/.test(await screen(b.id)), lib.timing('hang.ui'), 300)
-    check("B: its edit of the file A holds is refused by the lock", !!denied, (await screen(b.id)).slice(-300))
+    const lockEvents = path.join(copilotHome, 'session-state', sb.sessionId, 'events.jsonl')
+    const refusal = () => (fs.existsSync(lockEvents) ? fs.readFileSync(lockEvents, 'utf8').split('\n').filter((l) => /"type":"tool\.execution_complete"/.test(l)).map((l) => { try { return JSON.parse(l).data?.error } catch { return undefined } }).find((e) => e?.code === 'denied' && (e.message ?? '').startsWith('Denied by preToolUse hook: Cop A is editing a.ts')) : undefined)
+    const denied = await lib.until(async () => refusal() ?? null, lib.timing('hang.ui'), 300)
+    check("B: its edit of the file A holds is refused by the lock", !!denied, `${(await screen(b.id)).slice(-300)} | ${fs.existsSync(lockEvents) ? fs.readFileSync(lockEvents, 'utf8').slice(-600) : 'no events.jsonl'}`)
     check('B: its turn finishes', !!(await reach(b.id, ['finished'])), await status(b.id))
     check('a.ts unchanged while A holds it', fs.readFileSync(path.join(proj, 'a.ts'), 'utf8') === 'probe\n')
     await page.screenshot({ path: path.join(lib.WORK, 'copilot-2-denied.png') })

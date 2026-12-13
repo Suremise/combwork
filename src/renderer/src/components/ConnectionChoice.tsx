@@ -409,7 +409,7 @@ export function ServerSetupLines({ cli }: { cli: ProviderId }) {
   const view = useConnections()
   const local = (view?.connections ?? []).filter((a) => a.provider === cli && a.kind === 'server' && !!a.server && (() => {
     const b = parseBaseUrl(a.server!.baseUrl)
-    return b.ok && b.local
+    return b.ok && b.thisPc
   })())
   if (!local.length) return null
   return (

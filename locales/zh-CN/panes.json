@@ -266,5 +266,6 @@
   "panes.watchCell.agents": "{agents} 结束",
   "panes.watchCell.cardsInto": "{cards} → {column}",
   "panes.worktree.toMerge": "待合并：{work}",
-  "panes.footer.modelSwitched": "以其连接的模型 {launched} 启动；{provider} 现在使用 {running}。重启智能体即可回到 {launched}。"
+  "panes.footer.modelSwitched": "以其连接的模型 {launched} 启动；{provider} 现在使用 {running}。重启智能体即可回到 {launched}。",
+  "panes.footer.modelNotOffered": "此账户不提供 {launched}：{provider} 改用 {running}。请在“智能体设置”中为其连接选择其他模型。"
 }

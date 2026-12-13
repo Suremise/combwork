@@ -9,6 +9,7 @@ interface CombworkMessageValues {
   'git.branch.deleteUnmergedMessage': { n: number; target: string | number; branch: string | number }
   'git.branch.deleteUnmergedTitle': { n: number; branch: string | number }
   'git.branch.dropsFailed': { branch: string | number }
+  'git.branch.pushTip': { branch: string | number }
   'git.branchRename.about': { tracks: string; branch: string | number; upstream: string | number; remote: string | number }
   'git.branchRename.busy': undefined
   'git.branchRename.button': undefined
@@ -325,11 +326,11 @@ interface CombworkMessageValues {
   'git.push.tipTo': { branch: string | number; upstream: string | number }
   'git.push.tipTrack': { branch: string | number }
   'git.push.title': { branch: string | number }
-  'git.pushTo.about': { onBranch: string; branch: string | number }
+  'git.pushTo.about': undefined
   'git.pushTo.all': undefined
   'git.pushTo.button': undefined
   'git.pushTo.thisBranch': { branch: string | number }
-  'git.pushTo.tip': { branch: string | number }
+  'git.pushTo.tip': undefined
   'git.pushTo.title': undefined
   'git.pushTo.what': undefined
   'git.queue.cancelled': { reason: string }

@@ -1483,12 +1483,8 @@
     "defaultMessage": "That isn't a URL Combwork can use: write it in full, such as https://api.example.com.",
     "description": "An error saving a server connection's base URL (Settings → Accounts & Connections): it can't be read as a URL."
   },
-  "main.server.url.remoteHttp": {
-    "defaultMessage": "A server on another computer needs https://. Plain http:// is only for a server on this PC (localhost).",
-    "description": "An error saving a server connection's base URL: it uses http:// to a server that isn't on this computer, which would send the key unencrypted."
-  },
   "main.server.url.scheme": {
-    "defaultMessage": "The URL must start with https:// (or http:// for a server on this PC).",
+    "defaultMessage": "The URL must start with https:// or http://.",
     "description": "An error saving a server connection's base URL: it isn't http or https."
   },
   "main.server.url.userinfo": {

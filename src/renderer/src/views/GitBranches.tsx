@@ -151,10 +151,11 @@ const M = {
   saving: msg({ id: 'git.identity.saving', defaultMessage: 'Saving…', description: "The commit identity form's button while it runs." }),
   // Push to…, remotes' Rename and Remove, a branch's Track… and Stop tracking (#1385).
   pushToButton: msg({ id: 'git.pushTo.button', defaultMessage: 'Push to…', description: 'Button beside Push in Git → Branches & remotes: opens the Push to form (any remote, this branch or everything).' }),
-  pushToTip: msg({ id: 'git.pushTo.tip', defaultMessage: 'Push to any remote, {branch} or every branch and tag, without changing what {branch} tracks', description: 'Tooltip on Push to…. {branch} is the branch checked out.' }),
+  pushToTip: msg({ id: 'git.pushTo.tip', defaultMessage: 'Push any branch, or every branch and tag, to any remote, without changing what a branch tracks', description: 'Tooltip on Push to….' }),
   pushToTitle: msg({ id: 'git.pushTo.title', defaultMessage: 'Push to a remote', description: 'Title of the Push to form.' }),
-  pushToAbout: msg({ id: 'git.pushTo.about', defaultMessage: '{onBranch, select, yes {Pushes to the remote you choose, without changing what {branch} tracks: Push still goes where it went. Never forced: a branch the remote has newer commits on is refused, and named.} other {Pushes to the remote you choose, without changing what any branch tracks. Never forced: a branch the remote has newer commits on is refused, and named.}}', description: 'The Push to form. {branch} is the branch checked out ({onBranch} is no when HEAD is detached). Push is the button of that name.' }),
-  pushWhat: msg({ id: 'git.pushTo.what', defaultMessage: 'Push', description: "Label of the Push to form's drop-down: what to push (this branch, or every branch and tag)." }),
+  pushToAbout: msg({ id: 'git.pushTo.about', defaultMessage: 'Pushes to the remote you choose, without changing what any branch tracks. Never forced: a branch the remote has newer commits on is refused, and named.', description: 'The Push to form (HI-3646: for any local branch, or every branch and tag).' }),
+  pushWhat: msg({ id: 'git.pushTo.what', defaultMessage: 'Push', description: "Label of the Push to form's drop-down: what to push (a local branch, or every branch and tag)." }),
+  pushRowTip: msg({ id: 'git.branch.pushTip', defaultMessage: 'Push {branch} to a remote you choose (never forced, and what it tracks stays as it is)', description: "HI-3646: tooltip on a branch row's Push button in Git → Branches & remotes, which opens the Push to form with that branch chosen. {branch} is the branch." }),
   pushThisBranch: msg({ id: 'git.pushTo.thisBranch', defaultMessage: 'This branch ({branch})', description: "A choice of the Push to form's drop-down. {branch} is the branch checked out." }),
   pushAll: msg({ id: 'git.pushTo.all', defaultMessage: 'All branches and tags', description: "A choice of the Push to form's drop-down: every local branch, then every tag." }),
   renameRemoteTip: msg({ id: 'git.remote.renameTip', defaultMessage: 'Rename {remote}…', description: "Tooltip on a remote's rename button. {remote} is its name, such as origin." }),
@@ -568,9 +569,9 @@ export function BranchesSection({ project }: { project: ProjectInfo }) {
                 )}
                 {cancelNet('push')}
                 {s.remotes.length > 0 && offered('git:pushTo') && (
-                  <Tooltip content={ro ?? (!s.head ? tr(M.pushNoCommits) : tr(M.pushToTip, { branch: s.branch ?? '' }))}>
+                  <Tooltip content={ro ?? (!s.head ? tr(M.pushNoCommits) : tr(M.pushToTip))}>
                     <span>
-                      <button className="btn small" data-action="push-to" disabled={!s.head || off} onClick={() => setForm({ make: () => pushToForm(project, s) })}>
+                      <button className="btn small" data-action="push-to" disabled={!s.head || off} onClick={() => setForm({ make: () => pushToForm(project, latest.current ?? info) })}>
                         <Icon name="repo-push" /> {tr(M.pushToButton)}
                       </button>
                     </span>
@@ -655,6 +656,8 @@ export function BranchesSection({ project }: { project: ProjectInfo }) {
                       <span className="git-row-actions">
                         {offered('git:setUpstream') ? <IconButton icon={busy === `track:${b.name}` ? 'loading' : 'link'} spin={busy === `track:${b.name}`} title={tr(M.trackTip, { branch: b.name })} action="track" disabled={off} onClick={() => setForm({ make: () => trackForm(project, latest.current ?? info, b) })} /> : <span className="git-act-slot" />}
                         {b.upstream && offered('git:setUpstream') ? <IconButton icon="debug-disconnect" title={tr(M.untrackTip, { upstream: b.upstream })} action="untrack" disabled={off} onClick={() => void untrack(b.name, b.upstream!)} /> : <span className="git-act-slot" />}
+                        {/* HI-3646: a branch with commits to push, or tracking no remote branch: Push to… with it chosen. */}
+                        {(b.ahead > 0 || !b.upstreamRemote || b.gone) && offered('git:pushTo') ? <IconButton icon="repo-push" title={ro ?? tr(M.pushRowTip, { branch: b.name })} action="push-branch" disabled={off} onClick={() => setForm({ make: () => pushToForm(project, latest.current ?? info, b) })} /> : <span className="git-act-slot" />}
                       </span>
                     )}
                     {updatable(b) && offered('git:updateBranch') ? <IconButton icon="repo-pull" title={tr(U.tip, { branch: b.name, target: target! })} action="update-branch" disabled={!!ro} onClick={() => void updateFrom(b)} /> : <span className="git-act-slot" />}
@@ -1078,25 +1081,34 @@ function remoteForm(project: ProjectInfo): FormSpec {
   }
 }
 
-/** Push to… (#1385): a remote (another than the branch's own first) and what: this branch, or every branch and tag. */
-function pushToForm(project: ProjectInfo, s: GitRepoSummary): FormSpec {
-  const first = s.remotes.find((r) => r !== s.upstream?.remote) ?? s.remotes[0] ?? ''
+/**
+ * Push to… (#1385): a remote and what: any local branch (HI-3646: the folder's by default), or every branch and tag.
+ * Opened from Push to…, the remote offered first is another than the folder branch's own; from a branch's row (`row`),
+ * the remote that branch tracks, else origin, else the first.
+ */
+function pushToForm(project: ProjectInfo, info: GitRepoInfo, row?: GitBranchRow): FormSpec {
+  const s = info.summary
+  const tracked = row?.upstreamRemote && s.remotes.includes(row.upstreamRemote) ? row.upstreamRemote : null
+  const first = row ? (tracked ?? (s.remotes.includes('origin') ? 'origin' : (s.remotes[0] ?? ''))) : (s.remotes.find((r) => r !== s.upstream?.remote) ?? s.remotes[0] ?? '')
+  // Every local branch, the folder's first, by name (`branch:<name>`): past the rows' cap too (HR1's HI-3646 round 1).
+  const names = [...(s.branch ? [s.branch] : []), ...(info.localNames ?? info.branches.map((b) => b.name)).filter((n) => n !== s.branch)]
+  const chosen = row?.name ?? s.branch
   return {
     project,
     title: tr(M.pushToTitle),
     icon: 'repo-push',
-    about: tr(M.pushToAbout, { onBranch: s.branch ? 'yes' : 'no', branch: s.branch ?? '' }),
+    about: tr(M.pushToAbout),
     fields: [
       { key: 'remote', label: tr(M.remote), initial: first, options: s.remotes.map((r) => ({ label: r, value: r })) },
-      { key: 'scope', label: tr(M.pushWhat), initial: s.branch ? 'branch' : 'all', options: [...(s.branch ? [{ label: tr(M.pushThisBranch, { branch: s.branch }), value: 'branch' }] : []), { label: tr(M.pushAll), value: 'all' }] }
+      { key: 'scope', label: tr(M.pushWhat), initial: chosen ? `branch:${chosen}` : 'all', options: [...names.map((n) => ({ label: n === s.branch ? tr(M.pushThisBranch, { branch: n }) : n, value: `branch:${n}` })), { label: tr(M.pushAll), value: 'all' }] }
     ],
     confirm: tr(M.push),
     busyLabel: tr(M.pushing),
     validate: (v) => (v.remote ? null : tr(M.pushNoRemote)),
     // HI-3372: cancellable from the dialog while it pushes.
     cancellable: true,
-    // The branch the form names, as it named it when opened: never whichever is checked out when Push runs.
-    submit: (v, op) => repoOp('git:pushTo', project.path, v.remote, v.scope === 'all' ? 'all' : 'branch', v.scope === 'all' ? undefined : (s.branch ?? undefined), op)
+    // The branch the form names, by name: never whichever is checked out when Push runs.
+    submit: (v, op) => (v.scope === 'all' ? repoOp('git:pushTo', project.path, v.remote, 'all', undefined, op) : repoOp('git:pushTo', project.path, v.remote, 'branch', v.scope.slice('branch:'.length), op))
   }
 }
 
