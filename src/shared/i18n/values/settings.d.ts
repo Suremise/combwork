@@ -343,6 +343,8 @@ interface CombworkMessageValues {
   'settings.advanced.codex.override.terminalTitle.title': undefined
   'settings.advanced.codex.prompt.drawnSeconds.desc': undefined
   'settings.advanced.codex.prompt.drawnSeconds.title': undefined
+  'settings.advanced.codex.prompt.drawnSettleMs.desc': undefined
+  'settings.advanced.codex.prompt.drawnSettleMs.title': undefined
   'settings.advanced.codex.prompt.newlineKey.altEnter': undefined
   'settings.advanced.codex.prompt.newlineKey.auto': undefined
   'settings.advanced.codex.prompt.newlineKey.ctrlJ': undefined
@@ -811,6 +813,7 @@ interface CombworkMessageValues {
   'settings.advanced.unit.days': { n: number }
   'settings.advanced.unit.lanes': { n: number }
   'settings.advanced.unit.lines': { n: number }
+  'settings.advanced.unit.milliseconds': { n: number }
   'settings.advanced.unit.minutes': { n: number }
   'settings.advanced.unit.seconds': { n: number }
   'settings.advanced.unitLabel.agents': undefined
@@ -820,6 +823,7 @@ interface CombworkMessageValues {
   'settings.advanced.unitLabel.days': undefined
   'settings.advanced.unitLabel.lanes': undefined
   'settings.advanced.unitLabel.lines': undefined
+  'settings.advanced.unitLabel.milliseconds': undefined
   'settings.advanced.unitLabel.minutes': undefined
   'settings.advanced.unitLabel.seconds': undefined
   'settings.advanced.values.desc': undefined

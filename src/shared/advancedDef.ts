@@ -154,6 +154,13 @@ export const clearKeyWaitId = (provider: string): string => `${provider}.prompt.
  */
 export const drawnWaitId = (provider: string): string => `${provider}.prompt.drawnSeconds`
 
+/**
+ * How long Combwork waits after a line it had to wait for is drawn before pressing Enter (HI-3654): a CLI that drew it
+ * may still take an Enter as a new line (Codex 0.177.4 keeps its paste window past the draw). `<provider>.prompt.drawnSettleMs`,
+ * for a provider whose capabilities say `enterOnceDrawn`.
+ */
+export const drawnSettleId = (provider: string): string => `${provider}.prompt.drawnSettleMs`
+
 /** Where the recorded fixtures advanced values' samples come from are (a path from the repository's root). */
 export const FIXTURES = 'tests/fixtures'
 

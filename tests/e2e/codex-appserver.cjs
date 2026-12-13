@@ -106,9 +106,13 @@ function tui(args) {
     await type(s)
     if (!(await lib.until(() => shows(s), lib.timing('hang.ui')))) throw new Error(`"${s}" didn't show in the TUI's prompt: ${tail(screen())}`)
   }
-  /** A line typed and sent once it shows in the prompt. */
+  /** A line typed and sent once it shows in the prompt, and its paste window has passed. */
   const say = async (s) => {
     await typeShown(s)
+    // Deliberate pause, not a wait for a state, as lib.sendPrompt's: Codex 0.177.4 takes an Enter that comes just after a
+    // typed line is drawn as part of a paste burst and drops it (HI-3653: the line stayed in a resumed TUI's prompt, and a
+    // second Enter sent it), and nothing on screen says when that window ends.
+    await lib.sleep(lib.timing('pace.pasteWindowMs'))
     t.write('\r')
   }
   /** The TUI at its prompt, ready for input; else the step fails, saying what it showed. */

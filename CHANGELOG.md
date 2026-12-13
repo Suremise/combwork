@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- **A wake typed into a busy Codex is sent at its first Enter again** (HI-3654). Codex 0.177.4 takes an Enter that comes just after it reads a line in one go as a new line, so a wake Combwork typed while Codex was busy for a moment stayed in its prompt until Combwork pressed Enter again 30 seconds later. Combwork now pauses briefly once such a line shows before pressing Enter (**Settings → Advanced**, Codex → **Typed line: pause once drawn**).
 - **The Assistant's restart notice names a version change only when there was one** (HI-3644). After a restart on the same version, agents offered to resume on an older version and left unanswered were named as expired with that older version, as if Combwork had just been updated from it. The notice now compares with the version that ran before this start.
 ### Changed
 

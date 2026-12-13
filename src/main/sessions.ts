@@ -5,7 +5,7 @@ import { stripTerminalControls } from '../shared/terminalText'
 import { randomUUID, randomBytes } from 'crypto'
 import { StepTimes } from './stepTimes'
 import { fmt, msg, onLanguageChange, tr } from '../shared/i18n'
-import { COPIES_REVIEW, PREVIEW_ENABLED, PROMPT_AS_TYPED, PROMPT_CLEAR_DRAFT, RESUME_IDLE_ASK, RESUME_IDLE_MINUTES, SIGN_FAIL_FAST, SIGN_TIMEOUT, drawnWaitId, englishText, overrideId, shownText, withValues, type Text, type TextPart } from '../shared/advanced'
+import { COPIES_REVIEW, PREVIEW_ENABLED, PROMPT_AS_TYPED, PROMPT_CLEAR_DRAFT, RESUME_IDLE_ASK, RESUME_IDLE_MINUTES, SIGN_FAIL_FAST, SIGN_TIMEOUT, drawnWaitId, drawnSettleId, englishText, overrideId, shownText, withValues, type Text, type TextPart } from '../shared/advanced'
 import { launchPolicy, MCP_ISOLATION, terminalPreset, type LaunchPolicy } from '../shared/launchPolicy'
 import { capturedText, errorText, combworkError, CombworkError, shownError } from './combworkError'
 import { advanced } from './advanced'
@@ -5142,7 +5142,16 @@ class SessionManager {
         await typeSegments(key, segments, () => (check(), true), lines)
       } else await typeInto(key, out, () => (check(), true))
       if (l) await heldTyped(this.label(l.state), check)
-      await new Promise((r) => setTimeout(r, 300))
+      // When the line was first seen drawn (HI-3654): a CLI that read it in one go after a moment's business may still take
+      // an Enter as a new line, so Enter comes no sooner than the pause once drawn (Settings → Advanced) after it. Drawn as
+      // it was typed, that is now. Watched through the pause after typing too, which a late line can be drawn in (HR2's
+      // round 1: drawn just before it ended, Enter followed inside Codex 0.177.4's paste window).
+      let drawnAt: number | null = null
+      const seen = (): void => {
+        if (drawnAt === null && drawn?.()) drawnAt = Date.now()
+      }
+      seen()
+      for (const end = Date.now() + 300; Date.now() < end; seen()) await new Promise((r) => setTimeout(r, Math.min(50, end - Date.now())))
       check()
       if (drawn && !drawn()) {
         // How long, at most: Settings → Advanced (a slower CLI may need longer).
@@ -5155,6 +5164,14 @@ class SessionManager {
           check()
         }
         if (!drawn()) log.info(`${userText(this.label(l!.state))}: the line Combwork typed wasn't drawn within ${most} ms: Enter anyway`)
+      }
+      if (drawn?.()) {
+        seen()
+        const left = (drawnAt ?? Date.now()) + advanced.number(drawnSettleId(l!.adapter.id)) - Date.now()
+        if (left > 0) {
+          await new Promise((r) => setTimeout(r, left))
+          check()
+        }
       }
       const before = l?.prompts ?? 0
       // Combwork's line from its Enter (HI-2218): the CLI reports it taken while the confirm below still waits, before `typed`.
