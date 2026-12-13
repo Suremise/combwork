@@ -241,6 +241,9 @@ export const COPILOT_DESCRIPTOR: ProviderDescriptor = {
   effortLevels: effortLevels('none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'),
   modelGroups: COPILOT_MODEL_GROUPS,
   modelPlaceholder: 'Model ID, e.g. claude-sonnet-5.5 or auto', // i18n-ignore: English (text.modelPlaceholder is the window's)
+  // No models.catalogComplete (HI-3662, 1.0.125): its changelog has "Error when --model flag specifies an unavailable
+  // model" (a refusal, not a fallback), and it reads its model list before running; not verified signed in. A model the
+  // account can't use is already in the catalogue, marked unavailable.
   capabilities: {
     terminal: {
       imagePaste: false,

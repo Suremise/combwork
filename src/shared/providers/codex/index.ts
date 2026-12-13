@@ -123,6 +123,9 @@ export const CODEX_DESCRIPTOR: ProviderDescriptor = {
   effortLevels: effortLevels('low', 'medium', 'high', 'xhigh', 'max', 'ultra'),
   modelGroups: CODEX_MODEL_GROUPS,
   modelPlaceholder: 'Model ID, e.g. gpt-6-sol', // i18n-ignore: English (text.modelPlaceholder is the window's)
+  // No models.catalogComplete (HI-3662, 0.177.4): `codex debug models` marks some models hidden, which Combwork's
+  // catalogue leaves out, and Codex runs them (gpt-5.6-sol answered); a model it doesn't know fails the turn ("not
+  // supported when using Codex with a ChatGPT account"), so no model runs in place of another unseen.
   capabilities: {
     terminal: {
       // A pasted image path becomes [Image #n] (checked with Codex 0.159).

@@ -33,6 +33,14 @@ describe('not offered by this account (notOfferedBy, HI-3655)', () => {
     expect(notOfferedBy('codex', info([{ value: 'gpt-6-astra', label: 'GPT-6 Astra' }]), 'gpt-6-luna')).toBe(false)
   })
 
+  it("is never said for Codex, Copilot or OpenCode, which refuse an unlisted model or run ones the catalogue leaves out (HI-3662)", () => {
+    for (const id of ['codex', 'copilot', 'opencode'] as const) expect(providerDescriptor(id).capabilities.models?.catalogComplete).toBeUndefined()
+    // Codex 0.177.4 hides gpt-5.6-sol from its listing (left out of the catalogue) and runs it.
+    expect(notOfferedBy('codex', info([{ value: 'gpt-6-astra', label: 'GPT-6 Astra' }]), 'gpt-5.6-sol')).toBe(false)
+    expect(notOfferedBy('copilot', info([{ value: 'auto', label: 'Auto' }]), 'gpt-9-nonexistent')).toBe(false)
+    expect(notOfferedBy('opencode', info([{ value: 'basalt/gemma4-12b', label: 'Gemma 4 12B' }]), 'basalt/not-a-model')).toBe(false)
+  })
+
   it('needs a catalogue the CLI gave, with models: none read, a failed read or an empty one says nothing', () => {
     expect(notOfferedBy('antigravity', null, 'gemini-3.8-flash-low')).toBe(false)
     expect(notOfferedBy('antigravity', {}, 'gemini-3.8-flash-low')).toBe(false)

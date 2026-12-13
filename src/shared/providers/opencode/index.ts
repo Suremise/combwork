@@ -125,6 +125,8 @@ export const OPENCODE_DESCRIPTOR: ProviderDescriptor = {
   effortLevels: [],
   modelGroups: OPENCODE_MODEL_GROUPS,
   modelPlaceholder: 'Model ID, e.g. ollama/qwen3:8b', // i18n-ignore: English (text.modelPlaceholder is the window's)
+  // No models.catalogComplete (HI-3662, 2.2.6): `opencode run -m` with a model `opencode models` doesn't list fails
+  // ("Model unavailable: …"), so no model runs in place of another unseen.
   capabilities: {
     terminal: {
       imagePaste: false,
