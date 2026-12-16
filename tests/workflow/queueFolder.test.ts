@@ -10,7 +10,7 @@ import { shellLine } from '../../src/shared/workflow/queue'
 import { createRequire } from 'module'
 
 const { baseEnv } = createRequire(import.meta.url)('../e2e/runContext.cjs') as { baseEnv: () => Record<string, string> }
-import { readFileSync, writeFileSync } from 'fs'
+import { readFileSync, rmSync, utimesSync, writeFileSync } from 'fs'
 import { dirname, join, resolve } from 'path'
 import { B1, commit, GIT_HEAVY_MS, moved, R1, setup, sh, type Env } from './harness'
 import { preset } from '../../src/shared/workflow/options'
@@ -303,6 +303,74 @@ describe('the journal (§16.9.2)', () => {
     sh(e.project, 'read-tree', '-m', '-u', result, before)
     expect(sh(e.project, 'status', '--porcelain')).toBe('')
     expect(e.wf.state(card).requests.some((r) => r.gate === QUEUE_STUCK_GATE)).toBe(true)
+  })
+
+  // HI-3665: git's read-tree trusts the index's cached stat data and refused a file whose content was unchanged (*Entry …
+  // not uptodate*), which the queue took for the target moving, until it paused targetMovesFast with main never moved.
+  it('HI-3665: an index whose stat data is stale (content unchanged) no longer stops the advance: refreshed first, merged at once', async () => {
+    const e = pair()
+    const card = await queued(e, 'A', 'src/a.txt', 'merged\n')
+    const before = head(e)
+    const file = join(e.project, 'src', 'a.txt')
+    const stale = () => {
+      // After the conditions (whose status may write a refreshed index back): only the file's times change.
+      const t = new Date(Date.now() - 3_600_000)
+      utimesSync(file, t, t)
+      expect(sh(e.project, '-c', 'core.trustctime=false', 'diff-files', '--name-only')).toBe('src/a.txt')
+      // Content unchanged (read directly: a porcelain `git diff` would write a refreshed index back).
+      expect(readFileSync(file, 'utf8')).toBe('one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten\n')
+      // The refusal the report saw, before the fix's refresh (-n: nothing written).
+      expect(() => execFileSync('git', ['read-tree', '-m', '-u', '-n', before, e.wf.state(card).entries[0].started!.result], { cwd: e.project, env: { ...baseEnv(), GIT_CONFIG_GLOBAL: '/dev/null' }, stdio: 'pipe', windowsHide: true })).toThrow(/not uptodate/)
+    }
+    const [o] = await e.queue({ hooks: { beforeFiles: stale } }).drain('main')
+    expect(o).toMatchObject({ outcome: 'integrated', retests: 0 })
+    expect(e.wf.state(card).entries.map((x) => x.state)).toEqual(['integrated'])
+    expect(readFileSync(file, 'utf8')).toBe('merged\n')
+    expect(sh(e.project, 'status', '--porcelain')).toBe('')
+  })
+
+  it("HI-3665: git refusing the folder's files with the target unmoved pauses folderRefused with git's words, never targetMovesFast; Resume merges", async () => {
+    const e = pair()
+    const card = await queued(e, 'A', 'src/a.txt', 'merged\n')
+    const before = head(e)
+    // Another git holding the folder's index: update-index and read-tree both refused, nothing written.
+    const lock = join(e.project, '.git', 'index.lock')
+    const [o] = await e.queue({ hooks: { beforeFiles: () => writeFileSync(lock, '') } }).drain('main')
+    expect(o).toMatchObject({ outcome: 'paused', reason: 'folderRefused', files: [e.project] })
+    const p = e.store.queuePause('main')!
+    expect(p.message).toMatch(/index\.lock/)
+    expect(head(e)).toBe(before)
+    expect(readFileSync(join(e.project, 'src', 'a.txt'), 'utf8')).toBe('one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten\n')
+    // The entry failed as the folder's (git's words kept), and the card queued again: never a return.
+    const failed = e.store.facts(card.id).filter((f) => f.kind === 'IntegrationFailed').map((f) => f.data as { reason: string; transient: boolean; log?: string })
+    expect(failed).toHaveLength(1)
+    expect(failed[0]).toMatchObject({ reason: 'folderRefused', transient: true })
+    expect(failed[0].log).toMatch(/index\.lock/)
+    expect(e.wf.state(card).entries.map((x) => x.state)).toEqual(['failed', 'open'])
+    // Put right, then Resume: merged.
+    rmSync(lock)
+    e.queue().resume('main')
+    expect((await e.queue().drain('main'))[0]).toMatchObject({ outcome: 'integrated' })
+    expect(e.wf.state(card).stage).toBe('done')
+  })
+
+  it('HI-3665: a refusal while the target did move is still the target moving: tested again, then merged', async () => {
+    const e = pair()
+    const card = await queued(e, 'A', 'src/a.txt', 'merged\n')
+    const lock = join(e.project, '.git', 'index.lock')
+    let round = 0
+    const files = () => {
+      if (round++ === 0) {
+        moveMain(e)
+        writeFileSync(lock, '')
+      } else rmSync(lock, { force: true })
+    }
+    const [o] = await e.queue({ hooks: { beforeFiles: files } }).drain('main')
+    expect(o).toMatchObject({ outcome: 'integrated', retests: 1 })
+    const failed = e.store.facts(card.id).filter((f) => f.kind === 'IntegrationFailed').map((f) => f.data as { reason: string; log?: string })
+    expect(failed).toMatchObject([{ reason: 'targetMoved' }])
+    expect(failed[0].log).toMatch(/index\.lock/)
+    expect(merges(e, card.key)).toBe(1)
   })
 
   it('a runner that lost its lease mid-journal writes nothing more and touches nothing', async () => {

@@ -295,9 +295,11 @@ export const DECISION_ANSWERS_MAX = 20
  * remote: a hook, a protected branch) before anything was written, or the user said an unknown one wasn't published;
  * both transient, the card queued again. `direction` (HI-2892): a forward merge against the release path's direction with no
  * override recorded for its pair, never merged (forwardOrder.ts). `resolution` (HI-2999): a forward's resolution whose
- * revision lacks the commit it resolves (cherry-picked or copied, not merged), never merged.
+ * revision lacks the commit it resolves (cherry-picked or copied, not merged), never merged. `folderRefused` (HI-3665): git
+ * refused to move a checked-out target's files, writing nothing, while the target stayed where it was (the folder's index
+ * or a lock, `log` git's words); transient, the card queued again as for `targetMoved`, and the queue paused, never a return.
  */
-export type IntegrationFailReason = 'conflict' | 'checks' | 'targetMoved' | 'folderBusy' | 'notUpToDate' | 'hook' | 'focused' | 'pushRefused' | 'notPublished' | 'direction' | 'resolution'
+export type IntegrationFailReason = 'conflict' | 'checks' | 'targetMoved' | 'folderBusy' | 'notUpToDate' | 'hook' | 'focused' | 'pushRefused' | 'notPublished' | 'direction' | 'resolution' | 'folderRefused'
 
 /**
  * Why the queue returned a card for its focused tests (G20, HI-1367), with `IntegrationFailed.focused`: none chosen for
