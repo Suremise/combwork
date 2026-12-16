@@ -464,7 +464,7 @@
   "workspace.statusBar.apiOn": "Agent APIは{url}で待ち受け中です",
   "workspace.statusBar.asOf": "{when}の情報です。セッションの実行中に更新されます。",
   "workspace.statusBar.asOfDay": "{day}時点",
-  "workspace.statusBar.asOfSporadic": "{when}の情報です。{provider}はクォータをときどきしか記録しません。これは最後に記録されたものです。",
+  "workspace.statusBar.asOfSporadic": "{when}の情報です。{provider}はセッションファイルにクォータを記録しなくなりました。これは最後に記録されたもので、期間が終わると古い情報になります。",
   "workspace.statusBar.awakeTip": "エージェントの作業が終わるまで、Windowsはスリープしません（画面はオフになることがあります）。「設定」→「全般」→「作業中はPCのスリープを防止」。",
   "workspace.statusBar.connectionLine": "{name}（{provider}{hasPlan, select, yes {、{plan}プラン} other {}}）",
   "workspace.statusBar.git": "{hasVersion, select, yes {Git {version}} other {Git}}",

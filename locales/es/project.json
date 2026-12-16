@@ -239,7 +239,7 @@
   "project.limit.heading": "{plan, select, none {Límites del plan, de toda la cuenta, actualizados {when}} other {Límites del plan ({plan}), de toda la cuenta, actualizados {when}}}",
   "project.limit.models": "{models, select, gemini {Modelos Gemini} otherModels {Otros modelos} premium {Solicitudes premium} chat {Mensajes de chat} completions {Completados de código} other {{models}}}{window, select, weekly {, semanal} other {}}",
   "project.limit.scoped": "{name}{window, select, weekly {, semanal} fiveHour {, 5 horas} hours {, {hours, plural, one {# hora} many {# horas} other {# horas}}} other {}}",
-  "project.limit.sporadic": "{provider} registra sus cuotas solo de vez en cuando: estas son las últimas que registró.",
+  "project.limit.sporadic": "{provider} ya no registra sus cuotas en sus archivos de sesión: estas son las últimas que registró, desactualizadas cuando termina su periodo.",
   "project.limit.noConnections": "No hay ninguna cuenta de {provider} activada en este espacio de trabajo. Activa una en Configuración → Cuentas y conexiones para ver aquí sus límites de plan.",
   "project.limit.noneConnection": "Sus límites aparecen después del siguiente mensaje en una sesión en {name}.",
   "project.limit.notIncluded": "No incluido en tu plan",

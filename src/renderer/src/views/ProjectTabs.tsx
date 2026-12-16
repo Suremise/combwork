@@ -179,7 +179,7 @@ const M = {
   premiumRequestsTip: msg({ id: 'project.session.premiumRequestsTip', defaultMessage: "The premium requests this session has used, as {provider} records them. Your plan's allowance is under Plan limits.", description: 'Tooltip on a session\'s premium requests card (HI-3668). {provider} is the coding agent (GitHub Copilot).' }),
   limitOutOfDate: msg({ id: 'project.limit.outOfDate', defaultMessage: 'Out of date', description: "A plan limit's figure (HI-3668) when its period has ended and the coding agent has recorded no newer reading since: in place of a percent." }),
   limitOutOfDateSub: msg({ id: 'project.limit.outOfDateSub', defaultMessage: 'its period ended {day}', description: 'Under an out-of-date plan limit (HI-3668): the day its period ended ({day}: "1 Dec").' }),
-  sporadicLimits: msg({ id: 'project.limit.sporadic', defaultMessage: '{provider} records its quotas only now and then: these are the last it recorded.', description: 'Under the plan limits of a coding agent ({provider}: GitHub Copilot) that records its plan\'s quotas rarely (HI-3668), so the figures shown can be days old.' })
+  sporadicLimits: msg({ id: 'project.limit.sporadic', defaultMessage: '{provider} no longer records its quotas in its session files: these are the last it recorded, out of date once their period has ended.', description: 'Under the plan limits of a coding agent ({provider}: GitHub Copilot) whose recent versions no longer record their plan\'s quotas (HI-3668, HI-3669), so the figures shown are the last it recorded and can be weeks old.' })
 }
 
 const C = {
@@ -952,8 +952,8 @@ export function PlanLimits({ provider }: { provider: ProviderId }) {
 }
 
 /**
- * A CLI's or a connection's limits as cards, or `none` before any is current. `sporadic` (HI-3668): its readings come
- * now and then, so the last of a period that has ended is shown as out of date rather than left out.
+ * A CLI's or a connection's limits as cards, or `none` before any is current. `sporadic` (HI-3668): its CLI no longer
+ * records them, so the last of a period that has ended is shown as out of date rather than left out.
  */
 function LimitCards({ kept, now, sporadic, tip, none, provider }: { kept: PlanUsage | undefined; now: number; sporadic: boolean; tip: (l: PlanLimit) => string; none: string; provider: string }) {
   // A limit whose reset has passed with no new report isn't shown as it was (#383), at most as out of date (HI-3668).

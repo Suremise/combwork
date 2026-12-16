@@ -464,7 +464,7 @@
   "workspace.statusBar.apiOn": "L’Agent API écoute sur {url}",
   "workspace.statusBar.asOf": "Signalé {when}. Mis à jour pendant qu’une session tourne.",
   "workspace.statusBar.asOfDay": "au {day}",
-  "workspace.statusBar.asOfSporadic": "Signalé {when}. {provider} n’enregistre ses quotas que de temps en temps : ce sont les derniers enregistrés.",
+  "workspace.statusBar.asOfSporadic": "Signalé {when}. {provider} n’enregistre plus ses quotas dans ses fichiers de session : ce sont les derniers enregistrés, périmés une fois leur période terminée.",
   "workspace.statusBar.awakeTip": "Windows ne se mettra pas en veille avant que les agents aient fini (l’écran peut quand même s’éteindre). Paramètres → Général → Garder le PC éveillé pendant que les agents travaillent.",
   "workspace.statusBar.connectionLine": "{name} ({provider}{hasPlan, select, yes {, forfait {plan}} other {}})",
   "workspace.statusBar.git": "{hasVersion, select, yes {Git {version}} other {Git}}",

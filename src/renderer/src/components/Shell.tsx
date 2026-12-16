@@ -69,7 +69,7 @@ const M = {
   outOfDateShort: msg({ id: 'workspace.statusBar.outOfDateShort', defaultMessage: 'out of date', description: "The status bar's plan limits (HI-3668), after the coding agent's icon, when every limit it last recorded is of a period that has ended since: no figure is shown. Lower case; keep it short." }),
   outOfDateLine: msg({ id: 'workspace.statusBar.outOfDateLine', defaultMessage: '{label} limit: out of date, its period ended {day}', description: "A line of the status bar's plan limits tooltip (HI-3668) for a limit whose period has ended with no newer reading: its name ({label}: \"Premium requests\") and the day its period ended ({day}: \"1 Dec\")." }),
   asOfDay: msg({ id: 'workspace.statusBar.asOfDay', defaultMessage: 'as of {day}', description: "The status bar's plan limits (HI-3668), after the figures, when they were recorded before today: the day ({day}: \"13 Dec\"). Lower case; keep it short." }),
-  asOfSporadic: msg({ id: 'workspace.statusBar.asOfSporadic', defaultMessage: 'As of {when}. {provider} records its quotas only now and then: these are the last it recorded.', description: 'The last line of the status bar\'s plan limits tooltip (HI-3668) for a coding agent ({provider}: GitHub Copilot) that records its plan\'s quotas rarely: when they were recorded ({when}: "4 days ago").' }),
+  asOfSporadic: msg({ id: 'workspace.statusBar.asOfSporadic', defaultMessage: 'As of {when}. {provider} no longer records its quotas in its session files: these are the last it recorded, out of date once their period has ended.', description: 'The last line of the status bar\'s plan limits tooltip (HI-3668, HI-3669) for a coding agent ({provider}: GitHub Copilot) whose recent versions no longer record their plan\'s quotas: when the last were recorded ({when}: "4 days ago").' }),
   asOf: msg({ id: 'workspace.statusBar.asOf', defaultMessage: 'As of {when}. Updates while a session is running.', description: 'The last line of the status bar\'s plan limits tooltip (GitHub issue #1): when the limits were reported ({when}: "4 minutes ago").' }),
   notInstalledUnused: msg({ id: 'workspace.statusBar.notInstalledUnused', defaultMessage: "{provider} isn't installed. Nothing uses it: new agents use another provider.", description: "Tooltip on a coding agent's status bar item: it is turned on but not installed, and nothing needs it." }),
   notInstalled: msg({ id: 'workspace.statusBar.notInstalled', defaultMessage: 'not installed', description: "A coding agent's status bar item, after its icon: it isn't installed. Lower case; keep it short." }),
@@ -315,7 +315,7 @@ function PlanUsageStatus() {
 /** One item of the status bar's plan limits: a CLI's, or (`label`, its name) a connection's. Nothing while none is current. */
 function PlanItem({ provider, kept, now, label, first, data }: { provider: ProviderId; kept: PlanUsage | undefined; now: number; label?: string; first: string; data: Record<string, string> }) {
   const p = providerDescriptor(provider)
-  // A CLI whose readings come now and then (HI-3668: Copilot) keeps its last past their reset: out of date, never a figure.
+  // A CLI that no longer records its quotas (HI-3668: Copilot) keeps its last past their reset: out of date, never a figure.
   const sporadic = !!p.capabilities.usage?.planUsageSporadic
   const shown = shownLimits(kept?.limits, now, sporadic)
   const current = shown.filter((l) => !l.outOfDate)
@@ -335,7 +335,7 @@ function PlanItem({ provider, kept, now, label, first, data }: { provider: Provi
   for (const l of current.filter((x) => x.notIncluded)) lines.push(tr(M.notIncludedLine, { label: limitName(l) }))
   for (const l of ended) lines.push(tr(M.outOfDateLine, { label: limitName(l), day: formatShortDay(l.resetsAt!) }))
   const tip = [first, ...lines, sporadic ? tr(M.asOfSporadic, { when: timeAgo(usage.updatedAt), provider: p.name }) : tr(M.asOf, { when: timeAgo(usage.updatedAt) })].join('\n')
-  // Recorded before today, by a CLI whose readings come now and then (HI-3668): its day, so it never reads as current.
+  // Recorded before today, by a CLI that no longer records its quotas (HI-3668): its day, so it never reads as current.
   const oldDay = sporadic && limits.length && daysAgo(usage.updatedAt) >= 1 ? formatShortDay(usage.updatedAt) : null
   return (
     <Tooltip content={<span style={{ whiteSpace: 'pre-line' }}>{tip}</span>}>

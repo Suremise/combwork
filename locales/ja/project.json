@@ -239,7 +239,7 @@
   "project.limit.heading": "{plan, select, none {プランの上限（アカウント全体、{when}の時点）} other {プランの上限（{plan}、アカウント全体、{when}の時点）}}",
   "project.limit.models": "{models, select, gemini {Geminiモデル} otherModels {その他のモデル} premium {プレミアムリクエスト} chat {チャットメッセージ} completions {コード補完} other {{models}}}{window, select, weekly {（週間）} other {}}",
   "project.limit.scoped": "{name}{window, select, weekly {（週間）} fiveHour {（5時間）} hours {（{hours, plural, other {#時間}}）} other {}}",
-  "project.limit.sporadic": "{provider}はクォータをときどきしか記録しません。これは最後に記録されたものです。",
+  "project.limit.sporadic": "{provider}はセッションファイルにクォータを記録しなくなりました。これは最後に記録されたもので、期間が終わると古い情報になります。",
   "project.limit.noConnections": "このワークスペースで有効な{provider}のアカウントがありません。「設定」→「アカウントと接続」でどれかをオンにすると、ここにプランの上限が表示されます。",
   "project.limit.noneConnection": "{name}のセッションで次のメッセージを送ると、上限がここに表示されます。",
   "project.limit.notIncluded": "プランに含まれていません",
