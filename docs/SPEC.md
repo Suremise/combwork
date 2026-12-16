@@ -5106,9 +5106,15 @@ touched:
 - **The journal:** `IntegrationStarted` with the listed files and the folder, then `IntegrationPhase` `files`,
   `read-tree -m -u <expected> <result>`, `IntegrationPhase` `ref`, `update-ref`; each phase's fact is written through
   the runner's lease fence (#1360), and the lease is checked again just before each git step, so a runner that lost its
-  lease writes nothing more and touches nothing. A `read-tree` git refuses having written nothing (the index still at
-  the expected revision) fails the entry as target moved and queues it again, a file edited since the check pausing
-  `unstagedChanges`, named; anything else is the terminal state. A swap that finds the ref moved rolls back (`rollback`,
+  lease writes nothing more and touches nothing. **The index refreshed first** (HI-3665): `update-index -q --refresh`
+  just before each `read-tree`, as `read-tree -m -u` trusts the index's cached stat data and refuses a file whose times
+  alone are stale (*Entry … not uptodate*); it changes no content and no entry's object, only what git remembers of each
+  file, which any `git status` without `GIT_OPTIONAL_LOCKS=0` writes back too. A `read-tree` git refuses having written
+  nothing (the index still at the expected revision) fails the entry and queues it again: a file edited since the check
+  pauses `unstagedChanges`, named; the target's head read again and still at the expected revision, the refusal is the
+  folder's (an index lock, say), so `IntegrationFailed` `folderRefused` and the queue pauses `folderRefused` with git's
+  words (Resume tests it again), never counted as the target moving; else (moved, or unreadable) as target moved, tested
+  again. `IntegrationFailed` keeps git's words in `log`. Anything else is the terminal state. A swap that finds the ref moved rolls back (`rollback`,
   `read-tree -m -u <result> <expected>`) and tests again; a rollback git refuses is the terminal state. A rerun after a
   restart begins a journal of its own: an earlier attempt's phases never count.
 - **After the swap:** HEAD is read again. Not naming the target (the race above): `Integrated` (the target did move,

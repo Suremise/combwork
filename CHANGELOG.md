@@ -1,5 +1,11 @@
 # Release Notes
 
+## Unreleased
+
+### Fixed
+
+- **The merge queue no longer pauses as if its target kept moving when git only refused the folder's files** (HI-3665). Merging into a branch checked out in a folder, git could refuse to update its files (*Entry … not uptodate*) because the folder's index remembered stale file times, though nothing had changed; the queue took that for the target moving, tested again and paused with *main kept moving during each test merge* while `main` never moved, and each Resume did the same. Combwork now refreshes the folder's index first (only what git remembers of each file; no content changes), so this no longer stops a merge. If git still refuses while the target hasn't moved (another program holding the index, say), the queue pauses saying so, with git's own message, and Resume tries again once it is put right. A target that really moves is tested again as before.
+
 ## 1.8.1 — 2026-12-13
 
 ### Fixed

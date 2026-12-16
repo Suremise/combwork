@@ -281,7 +281,12 @@ const advanceAndPublish: Omit<IntegrationPort, 'mergeBase' | 'update' | 'candida
   },
 
   // The files: index and the listed files moved (git refuses, writing nothing, rather than overwrite a changed file).
+  // HI-3665: the index's cached stat data refreshed first (`update-index -q --refresh`: no content changes, only what git
+  // remembers of each file), as `read-tree -m -u` trusts it and refuses an entry whose stat data is stale (*Entry …
+  // not uptodate*) though its content is unchanged; a `status` run with GIT_OPTIONAL_LOCKS=0 never writes it back. Its
+  // own result is git's to judge: a file really changed, or the index locked, is `read-tree`'s refusal, with its words.
   async moveFiles(h, folder, from, to) {
+    await h.run(folder, ['update-index', '-q', '--refresh'])
     const r = await h.run(folder, ['read-tree', '-m', '-u', from, to])
     return { ok: r.ok, err: r.err }
   },

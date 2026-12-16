@@ -94,6 +94,11 @@
       "target": "plain"
     }
   },
+  "queue.failure.folderRefused": {
+    "placeholders": {
+      "target": "plain"
+    }
+  },
   "queue.failure.hook": {
     "placeholders": {}
   },

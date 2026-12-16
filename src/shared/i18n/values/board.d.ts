@@ -810,6 +810,7 @@ interface CombworkMessageValues {
   'board.queue.pause.fetchFailed': { target: string | number }
   'board.queue.pause.fetchFailedCatchUp': { target: string | number; card: string | number }
   'board.queue.pause.folderBusy': { target: string | number }
+  'board.queue.pause.folderRefused': { target: string | number }
   'board.queue.pause.hookTimedOut': undefined
   'board.queue.pause.identity': undefined
   'board.queue.pause.mergeChoice': { card: string | number }
