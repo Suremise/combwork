@@ -24,7 +24,8 @@ const { agyPlanUsage, agyStatusDetails } = await import('../src/main/providers/a
 const { copilotPlanUsage } = await import('../src/main/providers/copilot/quota')
 const { eventsDetails } = await import('../src/main/providers/copilot/events')
 const { onCombworkEvent } = await import('../src/main/events')
-const { isoTime, limitName, limitWindow } = await import('../src/shared/planLimits')
+const { isoTime, limitName, limitWindow, shownLimits } = await import('../src/shared/planLimits')
+const { providerDescriptor } = await import('../src/shared/providers')
 const { setLanguage } = await import('../src/shared/i18n')
 
 // HI-2734: the plan's limits as Antigravity and Copilot record them.
@@ -120,6 +121,107 @@ describe("Copilot's plan limits (a model call's quota snapshots)", () => {
     const line = JSON.stringify({ ...JSON.parse(copilotLine), timestamp: '2026-10-20T10:00:00Z' })
     expect(eventsDetails(line).planUsage?.limits.map((l) => l.id)).toEqual(['chat', 'completions', 'premium_interactions'])
     expect(eventsDetails(readFileSync(join(FIX, 'copilot', 'compaction-1.0.98.jsonl'), 'utf8')).planUsage).toBeUndefined()
+  })
+})
+
+describe("Copilot's last quotas, kept when its sessions record none (HI-3668)", () => {
+  // A Copilot 1.0.125 session (a test home's, offline): a usage record per call and running totals, no quota event.
+  const v125 = readFileSync(join(FIX, 'copilot', 'usage-records-1.0.125.jsonl'), 'utf8')
+  const DAY = 24 * 3600e3
+  const snapshot = (left: number, resetDate: string) => ({ isUnlimitedEntitlement: false, entitlementRequests: 300, usedRequests: Math.round(3 * (100 - left)), remainingPercentage: left, resetDate })
+  const copilot = (at: number, resetDate: string, premiumLeft = 60) => copilotPlanUsage({ premium_interactions: snapshot(premiumLeft, resetDate), chat: { isUnlimitedEntitlement: true, entitlementRequests: -1, remainingPercentage: 100, resetDate } }, new Date(at).toISOString())!
+
+  afterEach(() => {
+    vi.useRealTimers()
+    delete config.get().planUsage.copilot
+  })
+
+  it("1.0.125's session file carries no plan limits, only the session's premium requests; the old shape is still read", () => {
+    expect(v125).toContain('"session.usage_record"')
+    expect(v125).not.toContain('quotaSnapshots')
+    const d = eventsDetails(v125) as ReturnType<typeof eventsDetails> & { premiumRequests?: number }
+    expect(d.planUsage).toBeUndefined()
+    expect(d.premiumRequests).toBe(0)
+    expect(eventsDetails(copilotLine).planUsage?.limits.map((l) => l.id)).toEqual(['chat', 'completions', 'premium_interactions'])
+  })
+
+  it('only Copilot keeps its readings past their reset', () => {
+    expect(providerDescriptor('copilot').capabilities.usage?.planUsageSporadic).toBe(true)
+    for (const p of ['claude', 'codex', 'antigravity'] as const) expect(providerDescriptor(p).capabilities.usage?.planUsageSporadic).toBeFalsy()
+  })
+
+  it('the last snapshot stays, as of when it was recorded, while newer sessions record none', () => {
+    const update = vi.spyOn(config, 'update').mockImplementation(() => undefined)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(AT)
+      reportPlanUsage('copilot', copilot(AT, MONTH_ON))
+      // Days later, sessions that record no quota (1.0.125's) report nothing: the snapshot is as it was, with its time.
+      vi.setSystemTime(AT + 5 * DAY)
+      reportPlanUsage('copilot', { ...copilot(AT, MONTH_ON), limits: [] })
+      const kept = config.get().planUsage.copilot!
+      expect(kept.updatedAt).toBe(new Date(AT).toISOString())
+      const shown = shownLimits(kept.limits, AT + 5 * DAY, true)
+      expect(shown.map((l) => [l.id, l.outOfDate ?? false])).toEqual([['premium_interactions', false], ['chat', false]])
+      expect(shown[0].usedPercent).toBeCloseTo(40, 6)
+    } finally {
+      update.mockRestore()
+    }
+  })
+
+  it('past its reset it is kept as out of date for Copilot, never shown as a share; another CLI drops it', () => {
+    const reset = new Date(AT + DAY).toISOString()
+    const later = AT + 3 * DAY
+    const kept = mergePlanUsage(undefined, copilot(AT, reset), AT)
+    // A later report naming only chat: premium requests, their period over, stay for Copilot and go for any other CLI.
+    const chatOnly = { ...copilot(later, MONTH_ON), limits: copilot(later, MONTH_ON).limits.filter((l) => l.id === 'chat') }
+    expect(mergePlanUsage(kept, chatOnly, later, undefined, undefined, true).limits.map((l) => [l.id, l.resetsAt])).toEqual([['chat', MONTH_ON], ['premium_interactions', reset]])
+    expect(mergePlanUsage(kept, chatOnly, later).limits.map((l) => l.id)).toEqual(['chat'])
+    // Shown: out of date, never the share it had; a provider without the capability doesn't show it at all.
+    expect(shownLimits(kept.limits, later, true).map((l) => [l.id, l.outOfDate])).toEqual([['premium_interactions', true], ['chat', true]])
+    expect(shownLimits(kept.limits, later, false)).toEqual([])
+    // A delayed report of a period already over never replaces a later period's, kept or not.
+    const older = copilot(AT - 40 * DAY, new Date(AT - 10 * DAY).toISOString(), 10)
+    const merged = mergePlanUsage(kept, older, later, undefined, undefined, true)
+    expect(merged.limits.find((l) => l.id === 'premium_interactions')!.resetsAt).toBe(reset)
+    expect(merged.limits.find((l) => l.id === 'premium_interactions')!.usedPercent).toBeCloseTo(40, 6)
+  })
+
+  it("a delayed snapshot of a period that's over never replaces a newer one, nor rolls back its age (HR1's round 1)", () => {
+    const reset = new Date(AT + DAY).toISOString()
+    const later = AT + 16 * DAY
+    // Kept: 80% used, recorded the day before the reset; then a resumed session carries one from 20 days before, same period.
+    const kept = mergePlanUsage(undefined, copilot(AT, reset, 20), AT, undefined, undefined, true)
+    const older = mergePlanUsage(kept, copilot(AT - 20 * DAY, reset, 90), later, undefined, undefined, true)
+    const premium = older.limits.find((l) => l.id === 'premium_interactions')!
+    expect(premium.usedPercent).toBeCloseTo(80, 6)
+    expect(premium.reportedAt).toBe(new Date(AT).toISOString())
+    expect(older.updatedAt).toBe(new Date(AT).toISOString())
+    // In the reverse order, the newer one replaces the older.
+    const first = mergePlanUsage(undefined, copilot(AT - 20 * DAY, reset, 90), AT - 20 * DAY, undefined, undefined, true)
+    const newer = mergePlanUsage(first, copilot(AT, reset, 20), later, undefined, undefined, true)
+    expect(newer.limits.find((l) => l.id === 'premium_interactions')!.usedPercent).toBeCloseTo(80, 6)
+    expect(newer.updatedAt).toBe(new Date(AT).toISOString())
+    // One of an earlier period, turned down: the kept reading and its age stay as they were.
+    const october = mergePlanUsage(kept, copilot(AT - 40 * DAY, new Date(AT - 30 * DAY).toISOString(), 10), later, undefined, undefined, true)
+    expect(october.limits.find((l) => l.id === 'premium_interactions')!.reportedAt).toBe(new Date(AT).toISOString())
+    expect(october.updatedAt).toBe(new Date(AT).toISOString())
+  })
+
+  it('a reading whose period is over is never warned of', () => {
+    const update = vi.spyOn(config, 'update').mockImplementation(((fn: (c: ReturnType<typeof config.get>) => void) => fn(config.get())) as never)
+    const key = 'copilot:premium_interactions'
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      delete config.get().planWarnings[key]
+      vi.setSystemTime(AT + 3 * DAY)
+      reportPlanUsage('copilot', copilot(AT, new Date(AT + DAY).toISOString(), 1))
+      expect(config.get().planUsage.copilot?.limits.map((l) => l.id)).toContain('premium_interactions')
+      expect(config.get().planWarnings[key]).toBeUndefined()
+    } finally {
+      delete config.get().planWarnings[key]
+      update.mockRestore()
+    }
   })
 })
 

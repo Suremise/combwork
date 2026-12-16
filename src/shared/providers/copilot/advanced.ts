@@ -139,6 +139,17 @@ export const ADVANCED: readonly AdvancedSource[] = [
     ['unlimitedField', 'isUnlimitedEntitlement', msg({ id: 'settings.advanced.copilot.quota.unlimitedField.title', defaultMessage: 'Plan limits: unlimited field', description: "An advanced setting's title (Settings → Advanced), listed under its CLI or Combwork." }), msg({ id: 'settings.advanced.copilot.quota.unlimitedField.desc', defaultMessage: "A quota's field that is true when your plan has no limit on it. Wrong, an unlimited quota isn't shown as unlimited.", description: 'What the advanced setting "Plan limits: unlimited field" is for, and what goes wrong when it is wrong (Settings → Advanced).' })],
     ['resetField', 'resetDate', msg({ id: 'settings.advanced.copilot.quota.resetField.title', defaultMessage: 'Plan limits: reset date field', description: "An advanced setting's title (Settings → Advanced), listed under its CLI or Combwork." }), msg({ id: 'settings.advanced.copilot.quota.resetField.desc', defaultMessage: "A quota's field with when it resets. Wrong, Copilot's plan limits show no reset date.", description: 'What the advanced setting "Plan limits: reset date field" is for, and what goes wrong when it is wrong (Settings → Advanced).' })]
   ] as const).map(([name, field, title, desc]): AdvancedSource => ({ id: `copilot.quota.${name}`, group: 'copilot', title, desc, kind: 'field', default: field, applies: 'now', samples: [{ from: COPILOT_QUOTA_FROM, version: '1.0.93', fields: [...COPILOT_QUOTA] }] })),
+  // A session's own count of premium requests (#454, HI-3668): its running totals' (session.usage_checkpoint) field.
+  {
+    id: 'copilot.usage.premiumRequestsField',
+    group: 'copilot',
+    title: msg({ id: 'settings.advanced.copilot.usage.premiumRequestsField.title', defaultMessage: 'Session usage: premium requests field', description: "An advanced setting's title (Settings → Advanced), listed under its CLI or Combwork." }),
+    desc: msg({ id: 'settings.advanced.copilot.usage.premiumRequestsField.desc', defaultMessage: "The field of Copilot's running usage totals with the session's premium requests so far. Wrong, a Copilot session's Overview doesn't show them.", description: 'What the advanced setting "Session usage: premium requests field" is for, and what goes wrong when it is wrong (Settings → Advanced).' }),
+    kind: 'field',
+    default: 'totalPremiumRequests',
+    applies: 'now',
+    samples: [{ from: `${FIX}/copilot/usage-records-1.0.125.jsonl`, version: '1.0.125', fields: ['totalNanoAiu', 'totalPremiumRequests'] }]
+  },
   // Copilot trying a failed model call again (HI-1973): an ErrorOccurred hook that says recoverable, for each try.
   {
     id: 'copilot.retry.context',

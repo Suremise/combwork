@@ -471,6 +471,8 @@
   "settings.advanced.copilot.trust.prompt.title": "Trust question",
   "settings.advanced.copilot.turnFailed.errorType.desc": "A session error's type, in Copilot's session file, that means its turn ended because a model call failed after Copilot's retries (it sends no Stop then): Combwork ends the turn as failed, with Copilot's message. Wrong, such an agent shows working until you look.",
   "settings.advanced.copilot.turnFailed.errorType.title": "Turn failed: error type",
+  "settings.advanced.copilot.usage.premiumRequestsField.desc": "The field of Copilot's running usage totals with the session's premium requests so far. Wrong, a Copilot session's Overview doesn't show them.",
+  "settings.advanced.copilot.usage.premiumRequestsField.title": "Session usage: premium requests field",
   "settings.advanced.copilotFooter.desc": "Copilot's footer in the {mode} mode (\"{footer}\"){shared, select, yes {, which Ask and Accept edits share (Combwork tells them apart by the mode the session started in)} other {}}. Combwork reads an agent's mode from its footer (the mode found last on screen), and switches modes by pressing Shift+Tab until the footer shows the one wanted; wrong, Combwork doesn't see the agent in that mode, and can't switch to it without a restart.",
   "settings.advanced.copilotFooter.title": "Footer: {mode}",
   "settings.advanced.cw.accounts.usageMoves.desc": "Move an account's agents to another account when it reaches the share of its limit set on it in Settings → Accounts & Connections. Turned off, no account moves its agents and moves waiting for an agent's turn to end are dropped; the rules are kept.",

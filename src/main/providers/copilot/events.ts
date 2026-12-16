@@ -122,7 +122,10 @@ export function eventsDetails(text: string, memo: CopilotDetailsMemo = copilotDe
       case 'session.usage_checkpoint':
       case 'session.shutdown':
         if (typeof d.totalNanoAiu === 'number') out.costUsd = nanoAiuToUsd(d.totalNanoAiu)
-        if (typeof d.totalPremiumRequests === 'number') out.premiumRequests = d.totalPremiumRequests
+        {
+          const premium = d[advanced.get<string>('copilot.usage.premiumRequestsField')]
+          if (typeof premium === 'number') out.premiumRequests = premium
+        }
         break
       default:
         // The plan's limits a model call recorded (HI-2734, quota.ts): the latest valid reading in what was read.
@@ -296,7 +299,9 @@ export class CopilotUsageParser {
    * last total goes to its day (a lower total starts again).
    */
   private totals(d: Record<string, any>, ts: string | undefined): void {
-    if (typeof d.totalPremiumRequests === 'number' && d.totalPremiumRequests >= 0) this.usage.premiumRequests = d.totalPremiumRequests
+    // Its own count of premium requests (#454), by the advanced setting's field (HI-3668).
+    const premium = d[advanced.get<string>('copilot.usage.premiumRequestsField')]
+    if (typeof premium === 'number' && Number.isFinite(premium) && premium >= 0) this.usage.premiumRequests = premium
     const nano = d.totalNanoAiu
     if (typeof nano !== 'number' || nano < 0) return
     const grew = nano >= this.lastNano ? nano - this.lastNano : nano

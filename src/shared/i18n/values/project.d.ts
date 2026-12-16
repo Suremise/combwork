@@ -248,9 +248,12 @@ interface CombworkMessageValues {
   'project.limit.notIncluded': undefined
   'project.limit.notIncludedSub': undefined
   'project.limit.notReported': { provider: string | number }
+  'project.limit.outOfDate': undefined
+  'project.limit.outOfDateSub': { day: string | number }
   'project.limit.planOnly': { plan: string | number; provider: string | number }
   'project.limit.resets': { when: string | number }
   'project.limit.scoped': { name: string | number; window: string; hours: number }
+  'project.limit.sporadic': { provider: string | number }
   'project.limit.tip': { window: string; label: string | number; provider: string | number }
   'project.limit.tipConnection': { window: string; label: string | number; name: string | number }
   'project.limit.title': { window: string; label: string | number }
@@ -345,6 +348,9 @@ interface CombworkMessageValues {
   'project.session.new': undefined
   'project.session.noData': undefined
   'project.session.noDataAgent': { agent: string | number }
+  'project.session.premiumRequests': undefined
+  'project.session.premiumRequestsSub': undefined
+  'project.session.premiumRequestsTip': { provider: string | number }
   'project.session.recent': undefined
   'project.session.resume': undefined
   'project.session.whoseTip': undefined

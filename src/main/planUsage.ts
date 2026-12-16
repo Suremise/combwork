@@ -2,7 +2,7 @@ import { englishText, shownText, type TextPart } from '../shared/advanced'
 import { msg, tr } from '../shared/i18n'
 import { createHash } from 'crypto'
 import type { ConnectionPlanUsage, PlanLimit, PlanUsage, ProviderId } from '../shared/types'
-import { providerName } from '../shared/providers'
+import { providerDescriptor, providerName } from '../shared/providers'
 import { hasShare, limitNameText } from '../shared/planLimits'
 import { formatTime, formatWeekdayTime } from '../shared/dates'
 import { config } from './config'
@@ -36,8 +36,16 @@ const resetPassed = (l: Pick<PlanLimit, 'resetsAt'>, now: number): boolean => !!
  * What the plan allows changing (HI-2734: unlimited now or no longer, another entitlement) makes the two readings
  * incomparable: the one reported later is what it is now, whatever its figure, and never a mix of the two.
  */
-function mergeLimit(kept: PlanLimit | undefined, next: PlanLimit, now: number): PlanLimit | undefined {
-  if (resetPassed(next, now)) return kept && !resetPassed(kept, now) ? kept : undefined
+function mergeLimit(kept: PlanLimit | undefined, next: PlanLimit, now: number, keepPastReset = false): PlanLimit | undefined {
+  if (resetPassed(next, now)) {
+    if (kept && !resetPassed(kept, now)) return kept
+    if (!keepPastReset) return undefined
+    // Both over (HI-3668: a provider whose readings come now and then keeps its last): the later period's; within one
+    // period the one reported later (HR1's round 1: a resumed session's older snapshot never replaces a newer one).
+    if (!kept) return next
+    if (!samePeriod(kept.resetsAt, next.resetsAt)) return Date.parse(kept.resetsAt!) > Date.parse(next.resetsAt!) ? kept : next
+    return later(kept.reportedAt, next.reportedAt) === kept.reportedAt && kept.reportedAt !== next.reportedAt ? kept : next
+  }
   if (!kept || resetPassed(kept, now)) return next
   // Against the latest the allowance was seen as it is (allowanceAt), not the age of the share kept: a delayed report of
   // another allowance never replaces a newer one.
@@ -169,9 +177,10 @@ const allowanceChanged = (a: PlanLimit, b: PlanLimit): boolean => !!a.unlimited 
 /**
  * What to keep of a provider's plan usage after a report: each limit merged by its id (mergeLimit), limits the report
  * doesn't name kept until their reset passes. `reportedBy` names the session (its agent) on the limits it set; `ages`,
- * how old its readings are (readingAges, HI-3181). Exported for tests.
+ * how old its readings are (readingAges, HI-3181). `keepPastReset` (HI-3668: capabilities.usage.planUsageSporadic): a
+ * limit whose reset has passed stays, the last known, until a newer reading of it comes. Exported for tests.
  */
-export function mergePlanUsage(kept: PlanUsage | undefined, report: PlanUsage, now = Date.now(), reportedBy?: string, ages?: ReturnType<typeof readingAges>): PlanUsage {
+export function mergePlanUsage(kept: PlanUsage | undefined, report: PlanUsage, now = Date.now(), reportedBy?: string, ages?: ReturnType<typeof readingAges>, keepPastReset = false): PlanUsage {
   const stamped = report.limits.map((l) => {
     const out: PlanLimit = { ...l, reportedAt: report.updatedAt, ...(reportedBy ? { reportedBy } : {}) }
     delete out.firstSeenAt
@@ -181,12 +190,14 @@ export function mergePlanUsage(kept: PlanUsage | undefined, report: PlanUsage, n
   })
   const ids = new Set(stamped.map((l) => l.id))
   const limits = [
-    ...stamped.map((l) => mergeLimit(kept?.limits.find((k) => k.id === l.id), l, now)),
-    ...(kept?.limits ?? []).filter((k) => !ids.has(k.id) && !resetPassed(k, now))
+    ...stamped.map((l) => mergeLimit(kept?.limits.find((k) => k.id === l.id), l, now, keepPastReset)),
+    ...(kept?.limits ?? []).filter((k) => !ids.has(k.id) && (keepPastReset || !resetPassed(k, now)))
   ].filter((l): l is PlanLimit => !!l)
   // A report of the plan's name alone (HI-2734: agy's plan_tier without its quota) says nothing new of the figures: they
   // stay as of when they were reported.
-  const updatedAt = report.limits.length || !kept ? report.updatedAt : kept.updatedAt
+  // Readings that come now and then (HI-3668, HR1's round 1): as of the readings kept, so a delayed report whose figures
+  // were all turned down never rolls the age back; one whose figures were kept is as of the later of the two.
+  const updatedAt = keepPastReset && kept ? (limits.some((l) => l.reportedAt === report.updatedAt) ? later(kept.updatedAt, report.updatedAt)! : kept.updatedAt) : report.limits.length || !kept ? report.updatedAt : kept.updatedAt
   return { ...report, plan: report.plan ?? kept?.plan ?? null, limits, updatedAt }
 }
 
@@ -283,7 +294,7 @@ export function reportPlanUsage(provider: ProviderId, report: PlanUsage, reporte
   const prev = stale ? undefined : kept
   // How old its readings are (HI-3181), from this session's reports of this login's or this CLI's figures, and its launch.
   const ages = session ? readingAges(`${session}\n${connection ? `${connection.id}\n${connection.login}` : provider}`, report, sessionReadings, launchedAt) : undefined
-  const usage = mergePlanUsage(prev, report, Date.now(), reportedBy, ages)
+  const usage = mergePlanUsage(prev, report, Date.now(), reportedBy, ages, !!providerDescriptor(provider).capabilities.usage?.planUsageSporadic)
   const changed = shownValues(prev) !== shownValues(usage)
   if (connection) c.connectionPlanUsage = { ...c.connectionPlanUsage, [connection.id]: { ...usage, login: connection.login } }
   else c.planUsage = { ...c.planUsage, [provider]: usage }
@@ -293,8 +304,8 @@ export function reportPlanUsage(provider: ProviderId, report: PlanUsage, reporte
   }
 
   for (const l of usage.limits) {
-    // Unlimited, or not in the plan (HI-2734): nothing to warn of.
-    if (!hasShare(l)) continue
+    // Unlimited, or not in the plan (HI-2734), or a period over (HI-3668: the last reading kept): nothing to warn of.
+    if (!hasShare(l) || resetPassed(l, Date.now())) continue
     const key = warningKey(provider, l.id, connection?.id)
     // Gone down within its period (HI-3181): warned of again as it climbs back.
     const lowered = warnedAfterDrop(l, config.get().planWarnings[key])

@@ -465,6 +465,8 @@ interface CombworkMessageValues {
   'workspace.statusBar.apiOff': undefined
   'workspace.statusBar.apiOn': { url: string | number }
   'workspace.statusBar.asOf': { when: string | number }
+  'workspace.statusBar.asOfDay': { day: string | number }
+  'workspace.statusBar.asOfSporadic': { when: string | number; provider: string | number }
   'workspace.statusBar.awakeTip': undefined
   'workspace.statusBar.connectionLine': { name: string | number; provider: string | number; hasPlan: string; plan: string | number }
   'workspace.statusBar.git': { hasVersion: string; version: string | number }
@@ -478,6 +480,8 @@ interface CombworkMessageValues {
   'workspace.statusBar.notInstalledTip': { provider: string | number }
   'workspace.statusBar.notInstalledUnused': { provider: string | number }
   'workspace.statusBar.openWorkspace': undefined
+  'workspace.statusBar.outOfDateLine': { label: string | number; day: string | number }
+  'workspace.statusBar.outOfDateShort': undefined
   'workspace.statusBar.planLine': { provider: string | number; hasPlan: string; plan: string | number }
   'workspace.statusBar.providerTip': { provider: string | number; version: string | number; source: string | number; hasWarning: string; warning: string | number; hasUpdate: string; latest: string | number }
   'workspace.statusBar.reportedBy': { agent: string | number; when: string | number }
