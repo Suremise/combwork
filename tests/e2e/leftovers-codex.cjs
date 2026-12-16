@@ -70,17 +70,14 @@ const pidOf = (tag) => {
     /** Starts the agent and has it leave `node linger.js <tag>` running in a background terminal: its pid. */
     const startInBackground = (tag) =>
       lib.cliStep(`the ${tag} turn`, { session: key }, async () => {
-        await inv('session:start', proj, { agentId: agent.id })
-        // before any turn (HI-2688): its start, restart or resume
-        check(`Codex starts (${tag})`, !!(await lib.until(async () => (await live())?.status === 'ready', lib.timing('hang.step'), 500)), lib.plainText(await inv('pty:buffer', key)).slice(-400))
         const prompt = `Call exec_command once with cmd "node linger.js ${tag}" and yield_time_ms 1000. It will return a session id while the command keeps running: do not wait for it, poll it or call write_stdin. Reply with the single word STARTED and end your turn.`
-        // Typed the way Combwork types prompts (a long text at once is a paste to Codex, and Enter then adds a line).
-        for (let i = 0; i < prompt.length; i += 8) {
-          await inv('pty:write', key, prompt.slice(i, i + 8))
-          await lib.sleep(lib.timing('pace.typedPieceMs'))
-        }
-        await lib.until(async () => lib.plainText(await inv('pty:buffer', key)).replace(/\s+/g, '').includes('endyourturn.'), lib.timing('hang.ui'))
-        await inv('pty:write', key, '\r')
+        // Given with its start, as Combwork starts an agent on work: Codex takes it on its command line, so no key goes in
+        // while it is still starting. Typed and sent with Enter once drawn (as this suite did), the prompt raced Codex's
+        // start (HI-3672, 0.177.4): its update notice and status line were still being drawn under the typing, and
+        // the Enter that came as the text showed was taken as a new line in it ("tab to queue message" on its screen),
+        // leaving the prompt unsent until a later Enter.
+        await inv('session:start', proj, { agentId: agent.id, prompt })
+        check(`Codex starts and takes its prompt (${tag})`, !!(await lib.until(async () => ['working', 'finished'].includes((await live())?.status), lib.timing('hang.step'), 500)), lib.plainText(await inv('pty:buffer', key)).slice(-400))
         const pid = await lib.until(() => pidOf(tag), lib.timing('hang.step'), 500)
         check(`the agent started node linger.js in a background terminal (${tag})`, !!pid && alive(pid), lib.plainText(await inv('pty:buffer', key)).slice(-600))
         check(`its turn ends (${tag})`, !!(await lib.until(async () => (await live())?.status === 'finished', lib.timing('hang.step'), 500)), JSON.stringify(await live()))
