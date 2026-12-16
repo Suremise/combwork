@@ -464,7 +464,7 @@
   "workspace.statusBar.apiOn": "Agent API listening on {url}",
   "workspace.statusBar.asOf": "As of {when}. Updates while a session is running.",
   "workspace.statusBar.asOfDay": "as of {day}",
-  "workspace.statusBar.asOfSporadic": "As of {when}. {provider} records its quotas only now and then: these are the last it recorded.",
+  "workspace.statusBar.asOfSporadic": "As of {when}. {provider} no longer records its quotas in its session files: these are the last it recorded, out of date once their period has ended.",
   "workspace.statusBar.awakeTip": "Windows won't sleep until the agents finish (the screen may still turn off). Settings → General → Keep the PC awake while agents work.",
   "workspace.statusBar.connectionLine": "{name} ({provider}{hasPlan, select, yes {, {plan} plan} other {}})",
   "workspace.statusBar.git": "{hasVersion, select, yes {Git {version}} other {Git}}",

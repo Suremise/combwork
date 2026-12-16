@@ -70,8 +70,8 @@ export function limitWindow(l: Pick<PlanLimit, 'windowMinutes' | 'models' | 'sco
 export type ShownLimit = PlanLimit & { outOfDate?: true }
 
 /**
- * The kept limits the window shows (#383, HI-3668): those still in their period; and, for a provider whose readings come
- * now and then (capabilities.usage.planUsageSporadic: Copilot), those whose period is over too, marked out of date: the
+ * The kept limits the window shows (#383, HI-3668): those still in their period; and, for a provider whose readings may
+ * never come again (capabilities.usage.planUsageSporadic: Copilot), those whose period is over too, marked out of date: the
  * last known, never shown as a share. Otherwise one whose reset has passed with no new report isn't shown as it was.
  */
 export function shownLimits(limits: readonly PlanLimit[] | undefined, now: number, keepPastReset: boolean): ShownLimit[] {

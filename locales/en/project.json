@@ -1008,8 +1008,8 @@
     "description": "The name of a plan limit the provider names itself (HI-1125: one of Codex's limits other than its own, such as \"gpt-5.2-codex-sonic\"), shown where Combwork says \"{name} limit\": its name as the provider gives it ({name}, never translated), and its window: weekly, 5-hour, or another number of hours ({hours})."
   },
   "project.limit.sporadic": {
-    "defaultMessage": "{provider} records its quotas only now and then: these are the last it recorded.",
-    "description": "Under the plan limits of a coding agent ({provider}: GitHub Copilot) that records its plan's quotas rarely (HI-3668), so the figures shown can be days old."
+    "defaultMessage": "{provider} no longer records its quotas in its session files: these are the last it recorded, out of date once their period has ended.",
+    "description": "Under the plan limits of a coding agent ({provider}: GitHub Copilot) whose recent versions no longer record their plan's quotas (HI-3668, HI-3669), so the figures shown are the last it recorded and can be weeks old."
   },
   "project.limit.tip": {
     "defaultMessage": "How much of your plan’s {window, select, fiveHour {5-hour} weekly {weekly} other {{label}}} allowance is used, across all your {provider} sessions (not just Combwork).",

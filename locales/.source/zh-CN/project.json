@@ -251,7 +251,7 @@
   "project.limit.planOnly": "Your plan: {plan}. {provider} hasn’t reported this plan’s limits yet.",
   "project.limit.resets": "used · resets {when}",
   "project.limit.scoped": "{name}{window, select, weekly {, weekly} fiveHour {, 5-hour} hours {, {hours, plural, one {#-hour} other {#-hour}}} other {}}",
-  "project.limit.sporadic": "{provider} records its quotas only now and then: these are the last it recorded.",
+  "project.limit.sporadic": "{provider} no longer records its quotas in its session files: these are the last it recorded, out of date once their period has ended.",
   "project.limit.tip": "How much of your plan’s {window, select, fiveHour {5-hour} weekly {weekly} other {{label}}} allowance is used, across all your {provider} sessions (not just Combwork).",
   "project.limit.tipConnection": "How much of the plan’s {window, select, fiveHour {5-hour} weekly {weekly} other {{label}}} allowance is used on {name}, across all its sessions (not just Combwork's).",
   "project.limit.title": "{window, select, fiveHour {5-hour limit} weekly {Weekly limit} other {{label} limit}}",

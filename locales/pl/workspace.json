@@ -464,7 +464,7 @@
   "workspace.statusBar.apiOn": "Agent API nasłuchuje pod adresem {url}",
   "workspace.statusBar.asOf": "Zgłoszono {when}. Aktualizuje się, gdy działa sesja.",
   "workspace.statusBar.asOfDay": "stan z {day}",
-  "workspace.statusBar.asOfSporadic": "Zgłoszono {when}. {provider} zapisuje swoje przydziały tylko od czasu do czasu: to ostatnie zapisane.",
+  "workspace.statusBar.asOfSporadic": "Zgłoszono {when}. {provider} nie zapisuje już swoich przydziałów w plikach sesji: to ostatnie zapisane, nieaktualne po zakończeniu ich okresu.",
   "workspace.statusBar.awakeTip": "Windows nie przejdzie w stan uśpienia, dopóki agenci nie skończą (ekran może się wyłączyć). Ustawienia → Ogólne → Nie usypiaj komputera, gdy agenci pracują.",
   "workspace.statusBar.connectionLine": "{name} ({provider}{hasPlan, select, yes {, plan {plan}} other {}})",
   "workspace.statusBar.git": "{hasVersion, select, yes {Git {version}} other {Git}}",

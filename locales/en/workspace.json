@@ -1860,8 +1860,8 @@
     "description": "The status bar's plan limits (HI-3668), after the figures, when they were recorded before today: the day ({day}: \"13 Dec\"). Lower case; keep it short."
   },
   "workspace.statusBar.asOfSporadic": {
-    "defaultMessage": "As of {when}. {provider} records its quotas only now and then: these are the last it recorded.",
-    "description": "The last line of the status bar's plan limits tooltip (HI-3668) for a coding agent ({provider}: GitHub Copilot) that records its plan's quotas rarely: when they were recorded ({when}: \"4 days ago\")."
+    "defaultMessage": "As of {when}. {provider} no longer records its quotas in its session files: these are the last it recorded, out of date once their period has ended.",
+    "description": "The last line of the status bar's plan limits tooltip (HI-3668, HI-3669) for a coding agent ({provider}: GitHub Copilot) whose recent versions no longer record their plan's quotas: when the last were recorded ({when}: \"4 days ago\")."
   },
   "workspace.statusBar.awakeTip": {
     "defaultMessage": "Windows won't sleep until the agents finish (the screen may still turn off). Settings → General → Keep the PC awake while agents work.",

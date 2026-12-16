@@ -274,7 +274,7 @@ export const COPILOT_DESCRIPTOR: ProviderDescriptor = {
       planModeToggle: false
     },
     usage: {
-      // From 1.0.121 its session file carries quotas only now and then, if at all (HI-3668): the last one is kept.
+      // From 1.0.121 its session files no longer carry quotas (HI-3668, HI-3669): the last recorded is kept.
       planUsageSporadic: true,
       promptCacheTtl: false,
       // Its transcript counts the session's AI credits (session.usage_checkpoint), and one credit is $0.01.
