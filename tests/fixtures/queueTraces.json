@@ -19,6 +19,7 @@
     "q <home>/project :: diff --cached --name-only -z <id>",
     "q <home>/project :: diff --name-only -z --no-renames <id> <id>",
     "q <home>/project :: status --porcelain -z --untracked-files=all --no-renames",
+    "q <home>/project :: update-index -q --refresh",
     "q <home>/project :: read-tree -m -u <id> <id>",
     "q <home>/project :: update-ref refs/heads/main <id> <id>",
     "r <home>/project :: symbolic-ref -q head"
@@ -40,6 +41,7 @@
     "q <home>/project :: diff --cached --name-only -z <id>",
     "q <home>/project :: diff --name-only -z --no-renames <id> <id>",
     "q <home>/project :: status --porcelain -z --untracked-files=all --no-renames",
+    "q <home>/project :: update-index -q --refresh",
     "q <home>/project :: read-tree -m -u <id> <id>",
     "q <home>/project :: update-ref refs/heads/main <id> <id>",
     "r <home>/project :: symbolic-ref -q head"
@@ -61,6 +63,7 @@
     "q <home>/project :: diff --cached --name-only -z <id>",
     "q <home>/project :: diff --name-only -z --no-renames <id> <id>",
     "q <home>/project :: status --porcelain -z --untracked-files=all --no-renames",
+    "q <home>/project :: update-index -q --refresh",
     "q <home>/project :: read-tree -m -u <id> <id>",
     "q <home>/project :: update-ref refs/heads/main <id> <id>",
     "r <home>/project :: symbolic-ref -q head"
@@ -81,6 +84,7 @@
     "q <home>/project :: diff --cached --name-only -z <id>",
     "q <home>/project :: diff --name-only -z --no-renames <id> <id>",
     "q <home>/project :: status --porcelain -z --untracked-files=all --no-renames",
+    "q <home>/project :: update-index -q --refresh",
     "q <home>/project :: read-tree -m -u <id> <id>",
     "q <home>/project :: update-ref refs/heads/main <id> <id>",
     "r <home>/project :: symbolic-ref -q head"
@@ -113,6 +117,7 @@
     "q <home>/project :: diff --cached --name-only -z <id>",
     "q <home>/project :: diff --name-only -z --no-renames <id> <id>",
     "q <home>/project :: status --porcelain -z --untracked-files=all --no-renames",
+    "q <home>/project :: update-index -q --refresh",
     "q <home>/project :: read-tree -m -u <id> <id>",
     "q <home>/project :: update-ref refs/heads/main <id> <id>",
     "r <home>/project :: symbolic-ref -q head"
@@ -148,6 +153,7 @@
     "q <home>/project :: diff --cached --name-only -z <id>",
     "q <home>/project :: diff --name-only -z --no-renames <id> <id>",
     "q <home>/project :: status --porcelain -z --untracked-files=all --no-renames",
+    "q <home>/project :: update-index -q --refresh",
     "q <home>/project :: read-tree -m -u <id> <id>",
     "q <home>/project :: update-ref refs/heads/main <id> <id>",
     "r <home>/project :: symbolic-ref -q head"
@@ -184,6 +190,7 @@
     "q <home>/project :: diff --cached --name-only -z <id>",
     "q <home>/project :: diff --name-only -z --no-renames <id> <id>",
     "q <home>/project :: status --porcelain -z --untracked-files=all --no-renames",
+    "q <home>/project :: update-index -q --refresh",
     "q <home>/project :: read-tree -m -u <id> <id>",
     "q <home>/project :: update-ref refs/heads/main <id> <id>",
     "r <home>/project :: symbolic-ref -q head"
@@ -286,6 +293,7 @@
     "q <home>/project :: diff --cached --name-only -z <id>",
     "q <home>/project :: diff --name-only -z --no-renames <id> <id>",
     "q <home>/project :: status --porcelain -z --untracked-files=all --no-renames",
+    "q <home>/project :: update-index -q --refresh",
     "q <home>/project :: read-tree -m -u <id> <id>",
     "q <home>/project :: update-ref refs/heads/main <id> <id>",
     "r <home>/project :: symbolic-ref -q head",
@@ -309,6 +317,7 @@
     "q <home>/project :: diff --cached --name-only -z <id>",
     "q <home>/project :: diff --name-only -z --no-renames <id> <id>",
     "q <home>/project :: status --porcelain -z --untracked-files=all --no-renames",
+    "q <home>/project :: update-index -q --refresh",
     "q <home>/project :: read-tree -m -u <id> <id>",
     "q <home>/project :: update-ref refs/heads/main <id> <id>",
     "r <home>/project :: symbolic-ref -q head"
