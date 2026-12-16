@@ -118,7 +118,7 @@ describe('installers built in a worktree (scripts/distCopy.mjs)', () => {
     mkdirSync(dist)
     writeFileSync(join(dist, 'Combwork-Setup-9.9.9.exe'), 'tested')
     const theirs = { ...tested, builtAt: '2026-12-12T10:00:00Z' }
-    const verdict = (t: object, info = merged) => replaceVerdict({ dir: dist, version: '9.9.9', info, theirs: t })
+    const verdict = (t: object, ours = merged) => replaceVerdict({ dir: dist, version: '9.9.9', info: ours, theirs: t })
     expect(verdict(theirs)).toEqual({ problem: null, note: expect.stringMatching(/was built from the same files at another commit, [0-9a-f]{12} \(main\) at 2026-12-12T10:00:00Z, where this one is [0-9a-f]{12} \(main\): replacing it$/) })
     // A build-info.json from before it had a tree: its commit's tree, when its code was clean.
     const { tree: _t, ...old } = theirs
