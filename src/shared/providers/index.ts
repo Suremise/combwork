@@ -197,6 +197,13 @@ export interface ProviderUsageCaps {
    * resumed rollout can carry a reading days old.
    */
   planUsageSinceLaunch?: boolean
+  /**
+   * Its plan usage readings may never come again (HI-3668, HI-3669: Copilot from 1.0.121 no longer records its quotas in
+   * its session files; any reading left is an old session's), so the last reading is kept past its reset and shown as out of date, with its
+   * date, rather than dropped: what was last known, never a share of a period that is over. Absent: a limit whose reset
+   * has passed with no new report goes (#383), as a newer one comes with the next call.
+   */
+  planUsageSporadic?: boolean
   /** The prompt cache expires after a known time, so resuming may re-cache (Anthropic's 5 min / 1 h). */
   promptCacheTtl?: boolean
   /** The provider reports the session's API-equivalent cost itself. */

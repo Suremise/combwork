@@ -58,6 +58,8 @@ const FAILURES: Failed[] = [
   // HI-2892: a forward merge against the release path's direction, never merged.
   { ...base, reason: 'direction' },
   { ...base, reason: 'folderBusy' },
+  // HI-3665: git refused the checked-out target's files, the target unmoved (transient, queued again: never a return).
+  { ...base, reason: 'folderRefused', transient: true, log: "error: Entry 'src/a.ts' not uptodate. Cannot merge." },
   { ...base, reason: 'notUpToDate' },
   { ...base, reason: 'notUpToDate', files: ['src/a.ts'] },
   { ...base, reason: 'focused', focused: { why: 'repick', paths: ['src/a.ts'] } as never },
@@ -171,6 +173,12 @@ describe("the canary dialect over the merge queue lines (queueState.ts, and gitI
     expect(leftWake('HI-7', 'decision', 'active')).toBe('HI-7 left the merge queue: a decision since its approval needs it reviewed again. Read its decisions (cw_read_task), then submit again (cw_submit).')
     expect(resubmittedText('HI-7', { ...base, files: ['src/a.ts'] }, 'Coder')).toBe('HI-7 is back in Review after the merge queue returned it (a conflict with main in src/a.ts); Coder resolved it and submitted it again: review the resolution')
     expect(returnedText('HI-7', { ...base, reason: 'checks', check: 'quick', transient: true })).toBe(`HI-7 ${CAME_BACK}: the merge check quick failed for the environment, not the work (temporary). Submit the same revision again (cw_submit): it goes straight back into the queue, at most twice in a row.`)
+  })
+
+  // HI-3665 (HI-3394): a reporting line no scenario reaches (the queue pauses folderRefused and queues the card again,
+  // never returning it), held to its exact words here.
+  it("says a folder's refusal as the folder's, never as the target moving", () => {
+    expect(returnedText('HI-7', { ...base, reason: 'folderRefused', transient: true })).toMatch(new RegExp(`^HI-7 ${CAME_BACK}: git refused to update the files in the folder main is checked out in, with main unmoved\\. `))
   })
 
   it("keeps the queue's comment on a returned card in the Default: it is stored, and any reader reads it", () => {

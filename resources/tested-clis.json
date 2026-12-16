@@ -1,27 +1,27 @@
 {
   "codex": {
     "version": "0.177.4",
-    "testedAt": "2026-12-13",
-    "record": "ad715af0bd43"
+    "testedAt": "2026-12-16",
+    "record": "972abf8d3a6b"
   },
   "claude-code": {
-    "version": "2.1.346",
-    "testedAt": "2026-12-13",
-    "record": "ad715af0bd43"
+    "version": "2.1.350",
+    "testedAt": "2026-12-16",
+    "record": "972abf8d3a6b"
   },
   "copilot": {
     "version": "1.0.125",
-    "testedAt": "2026-12-13",
-    "record": "ad715af0bd43"
+    "testedAt": "2026-12-16",
+    "record": "972abf8d3a6b"
   },
   "antigravity": {
     "version": "1.5.30",
-    "testedAt": "2026-12-13",
-    "record": "ad715af0bd43"
+    "testedAt": "2026-12-16",
+    "record": "972abf8d3a6b"
   },
   "opencode": {
     "version": "2.2.6",
-    "testedAt": "2026-12-13",
-    "record": "ad715af0bd43"
+    "testedAt": "2026-12-16",
+    "record": "972abf8d3a6b"
   }
 }

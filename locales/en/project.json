@@ -987,6 +987,14 @@
     "defaultMessage": "{provider} hasn’t reported your plan’s limits in its sessions so far. Its sessions report them as they run; accounts that use an API key have none.",
     "description": "In place of the plan limits while none is known (HI-2734): no session of the coding agent ({provider}) has reported any yet."
   },
+  "project.limit.outOfDate": {
+    "defaultMessage": "Out of date",
+    "description": "A plan limit's figure (HI-3668) when its period has ended and the coding agent has recorded no newer reading since: in place of a percent."
+  },
+  "project.limit.outOfDateSub": {
+    "defaultMessage": "its period ended {day}",
+    "description": "Under an out-of-date plan limit (HI-3668): the day its period ended ({day}: \"1 Dec\")."
+  },
   "project.limit.planOnly": {
     "defaultMessage": "Your plan: {plan}. {provider} hasn’t reported this plan’s limits yet.",
     "description": "In place of the plan limits when the provider said the plan's name but no limits (HI-2734: Antigravity's plan tier). {plan} is the plan's name as the provider says it."
@@ -998,6 +1006,10 @@
   "project.limit.scoped": {
     "defaultMessage": "{name}{window, select, weekly {, weekly} fiveHour {, 5-hour} hours {, {hours, plural, one {#-hour} other {#-hour}}} other {}}",
     "description": "The name of a plan limit the provider names itself (HI-1125: one of Codex's limits other than its own, such as \"gpt-5.2-codex-sonic\"), shown where Combwork says \"{name} limit\": its name as the provider gives it ({name}, never translated), and its window: weekly, 5-hour, or another number of hours ({hours})."
+  },
+  "project.limit.sporadic": {
+    "defaultMessage": "{provider} no longer records its quotas in its session files: these are the last it recorded, out of date once their period has ended.",
+    "description": "Under the plan limits of a coding agent ({provider}: GitHub Copilot) whose recent versions no longer record their plan's quotas (HI-3668, HI-3669), so the figures shown are the last it recorded and can be weeks old."
   },
   "project.limit.tip": {
     "defaultMessage": "How much of your plan’s {window, select, fiveHour {5-hour} weekly {weekly} other {{label}}} allowance is used, across all your {provider} sessions (not just Combwork).",
@@ -1374,6 +1386,18 @@
   "project.session.noDataAgent": {
     "defaultMessage": "{agent} has no session data yet. Start a session and its token use, cache and compaction history will appear here.",
     "description": "The Overview when the picked agent has never had a session."
+  },
+  "project.session.premiumRequests": {
+    "defaultMessage": "Premium requests",
+    "description": "A card's title on a session's Overview (HI-3668): how many of GitHub Copilot's premium requests the session has used."
+  },
+  "project.session.premiumRequestsSub": {
+    "defaultMessage": "this session, so far",
+    "description": "Under the number of premium requests a session has used (HI-3668)."
+  },
+  "project.session.premiumRequestsTip": {
+    "defaultMessage": "The premium requests this session has used, as {provider} records them. Your plan's allowance is under Plan limits.",
+    "description": "Tooltip on a session's premium requests card (HI-3668). {provider} is the coding agent (GitHub Copilot)."
   },
   "project.session.recent": {
     "defaultMessage": "Most recent session",

@@ -627,8 +627,8 @@ function recentOutcomes(wf: Workflow, target: string, entries: Set<string>, card
   }
   for (const f of wf.store.factsOfKind('IntegrationFailed')) {
     const d = f.data as FactData['IntegrationFailed']
-    // A target that moved is tested again (a new entry), never returned.
-    if (d.target !== target || !entries.has(d.entry) || d.reason === 'targetMoved' || purgedBy(mark, f)) continue
+    // A target that moved, or a folder that refused its files (HI-3665), is tested again (a new entry), never returned.
+    if (d.target !== target || !entries.has(d.entry) || d.reason === 'targetMoved' || d.reason === 'folderRefused' || purgedBy(mark, f)) continue
     const at = seen.get(d.entry)
     out.push({ ...named(f), entry: d.entry, outcome: 'returned', revision: d.revision, reason: d.reason, transient: d.transient, ...(d.files?.length ? { files: d.files } : {}), ...(d.check ? { check: d.check } : {}), ...(d.logPath ? { logPath: d.logPath } : {}), ...(d.log ? { log: d.log } : {}), ...(at ? { seen: at } : {}) })
   }

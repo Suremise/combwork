@@ -270,8 +270,11 @@ export interface QueueStepInfo {
  * publication's outcome unknown and the remote not showing it: For you asks), `publishRefused` (the project's pre-push
  * hook or the remote refused the publication: nothing published, the card queued again), `publishFailed` (HI-3091: the
  * publication never reached the remote, git's words kept: nothing sent, the card queued again; Resume tests it again).
+ * `folderRefused` (HI-3665): git refused to move a checked-out target's files (`read-tree`), writing nothing, while the
+ * target stayed at the expected revision: the folder's (its index, a lock), git's words kept, `files[0]` the folder; the
+ * card queued again, and Resume tests it again.
  */
-export type PauseReason = 'user' | 'targetMovesFast' | 'folderBusy' | 'wrongBranch' | 'staged' | 'unstagedChanges' | 'identity' | 'needsYou' | 'uncounted' | 'checkedOut' | 'rulesOff' | 'signingWaits' | 'signing' | 'hookTimedOut' | 'approval' | 'subfolderTarget' | 'pushRejected' | 'pushFailed' | 'pushNoRemote' | 'pushUnreadable' | 'pushRefused' | 'mergeChoice' | 'focusedSkip' | 'noUpstream' | 'remoteAmbiguous' | 'remoteUnsupported' | 'fetchFailed' | 'remoteDiverged' | 'publishUnknown' | 'publishRefused' | 'publishFailed'
+export type PauseReason = 'user' | 'targetMovesFast' | 'folderBusy' | 'wrongBranch' | 'staged' | 'unstagedChanges' | 'identity' | 'needsYou' | 'uncounted' | 'checkedOut' | 'rulesOff' | 'signingWaits' | 'signing' | 'hookTimedOut' | 'approval' | 'subfolderTarget' | 'pushRejected' | 'pushFailed' | 'pushNoRemote' | 'pushUnreadable' | 'pushRefused' | 'mergeChoice' | 'focusedSkip' | 'noUpstream' | 'remoteAmbiguous' | 'remoteUnsupported' | 'fetchFailed' | 'remoteDiverged' | 'publishUnknown' | 'publishRefused' | 'publishFailed' | 'folderRefused'
 
 /**
  * G18 (#1179): the push of a target Combwork owes after merging into it, as store meta per target: the merge's result, its
@@ -2284,11 +2287,13 @@ export class MergeQueue {
   }
 
   /** The swap found the target moved: this entry failed (transient) and the card is queued again, to be tested again. */
-  private async moved(card: CardRecord, entry: QueueEntry, target: string, reason: IntegrationFailReason = 'targetMoved'): Promise<void> {
+  private async moved(card: CardRecord, entry: QueueEntry, target: string, reason: IntegrationFailReason = 'targetMoved', log?: string): Promise<void> {
     await this.write(card, (w) => {
       // Cancelled meanwhile: not queued again (the queue's next look skips it as cancelled).
       if (!this.isOpen(w, entry)) return
-      w.fact('IntegrationFailed', { entry: entry.id, revision: entry.revision, target, reason, transient: true }) // i18n-ignore: a fact's kind and codes, not text
+      // HI-3665: git's words, when a refusal of its brought it here, kept in the card's facts.
+      const said = log?.trim()
+      w.fact('IntegrationFailed', { entry: entry.id, revision: entry.revision, target, reason, transient: true, ...(said ? { log: said } : {}) }) // i18n-ignore: a fact's kind and codes, not text
       const s = w.state()
       w.fact('IntegrationRequested', { entry: `${card.key}/e${s.lastSeq + 1}`, revision: entry.revision, key: s.latest?.key ?? null, target, style: w.ruleset!.options.style })
     })
@@ -2368,8 +2373,20 @@ export class MergeQueue {
       // file the user edited since the check pauses, named. Anything else is the terminal state.
       if (sides && sides.every((f) => f.side === 'expected' || (f.side === 'other' && f.staged === 'expected'))) {
         const now = await I.edited(h, folder, files)
-        await this.moved(card, entry, target)
-        return Array.isArray(now) && now.length ? { pause: 'unstagedChanges', files: now } : 'moved'
+        if (Array.isArray(now) && now.length) {
+          await this.moved(card, entry, target, 'targetMoved', rt.err)
+          return { pause: 'unstagedChanges', files: now }
+        }
+        // HI-3665: the target still at the expected revision, the refusal is the folder's (an index git wouldn't merge
+        // into, a lock), never the target moving: the entry queued again, and the queue paused with git's words, so
+        // Resume tries once it is put right. A head git couldn't read, or one that moved, is the target moving, as before.
+        const head = await I.targetHead(h.project, target)
+        if (!isUnknown(head) && head === expected) {
+          await this.moved(card, entry, target, 'folderRefused', rt.err)
+          return { pause: 'folderRefused', files: [folder], message: rt.err.trim() }
+        }
+        await this.moved(card, entry, target, 'targetMoved', rt.err)
+        return 'moved'
       }
       return { pause: 'needsYou', message: rt.err, stuck: await I.stuck(h, target, folder, expected, result, files, 'files') }
     }

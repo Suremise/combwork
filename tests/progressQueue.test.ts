@@ -282,7 +282,7 @@ describe('what a queue card says', () => {
     expect(pauseText({ reason: 'staged', card: 'HI-61', files: ['keep.txt'], by: null, at: null }, 'main', tr, list)).toBe('keep.txt is staged in the folder main is checked out in. Commit it or set it aside, and the merge goes on.')
     expect(pauseText({ reason: 'unstagedChanges', card: 'HI-61', files: ['.gitignore'], by: null, at: null }, 'main', tr, list)).toBe('.gitignore has uncommitted changes in the folder main is checked out in. Commit it or set it aside, and the merge goes on.')
     expect(pauseText({ reason: 'unstagedChanges', card: 'HI-61', files: [], by: null, at: null }, 'main', tr, list)).toBe('Files the merge changes have uncommitted changes in the folder main is checked out in. Commit them or set them aside, and the merge goes on.')
-    for (const reason of ['targetMovesFast', 'folderBusy', 'wrongBranch', 'staged', 'identity', 'needsYou', 'uncounted', 'checkedOut', 'rulesOff', 'signingWaits', 'hookTimedOut']) expect(pauseText({ reason, card: 'HI-61', files: [], by: null, at: null }, 'main', tr, list)).not.toMatch(/^Paused \(/)
+    for (const reason of ['targetMovesFast', 'folderBusy', 'folderRefused', 'wrongBranch', 'staged', 'identity', 'needsYou', 'uncounted', 'checkedOut', 'rulesOff', 'signingWaits', 'hookTimedOut']) expect(pauseText({ reason, card: 'HI-61', files: [], by: null, at: null }, 'main', tr, list)).not.toMatch(/^Paused \(/)
   })
 
   it('the push pauses after a merge (G18, #1179), each in its own words, in the window’s language: git’s message alone kept as git said it', () => {
@@ -435,6 +435,7 @@ describe("a queue's Recent merges (HI-1924)", () => {
     expect(pauseWhyShort({ reason: 'user', by: 'user' }, tr)).toBe('Paused: by you')
     expect(pauseWhyShort({ reason: 'user', by: 'assistant' }, tr)).toBe('Paused: by the Assistant')
     expect(pauseWhyShort({ reason: 'pushRejected' }, tr)).toBe('Paused: the remote refused the push')
+    expect(pauseWhyShort({ reason: 'folderRefused' }, tr)).toBe('Paused: git refused its folder’s files')
     expect(pauseWhyShort({ reason: 'later' }, tr)).toBe('Paused: later')
     expect(pushStateText(undefined, tr)).toBeNull()
     expect((['pushed', 'pending', 'off', 'reset', 'unknown'] as const).map((s) => pushStateText(s, tr))).toEqual(['Pushed', 'Not pushed yet', 'Not pushed: pushing was turned off', 'Not pushed: the branch no longer had it', 'Push not recorded'])

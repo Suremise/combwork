@@ -65,6 +65,7 @@ const Q = {
   nextResolution: agentMsg({ id: 'queue.next.resolution', text: 'In its branch, run git merge {source}, resolve the conflict, commit, and submit again.', note: 'The next step after a resolution came back without the commit it resolves (HI-2999). {source}: a full commit id.' }),
   notPublished: agentMsg({ id: 'queue.failure.notPublished', text: 'the user said its publication to {target}’s remote didn’t happen; it is tested again', note: 'What came back (HI-1183, follow mode): an unknown publication the user said wasn’t published.' }),
   folderBusy: agentMsg({ id: 'queue.failure.folderBusy', text: 'the folder {target} is checked out in was busy', note: 'What came back: the folder its target branch is checked out in was busy.' }),
+  folderRefused: agentMsg({ id: 'queue.failure.folderRefused', text: 'git refused to update the files in the folder {target} is checked out in, with {target} unmoved', note: 'What the queue recorded (HI-3665): git refused to move the checked-out target’s files (its index or a lock), the target unmoved. Transient: the card is queued again and the queue paused, so it is never a return.' }),
   notUpToDate: agentMsg({ id: 'queue.failure.notUpToDate', text: "it isn't up to date with {target}", note: 'What came back: under Strict, the card isn\'t up to date with its target.' }),
   notUpToDateFiles: agentMsg({ id: 'queue.failure.notUpToDate.files', text: '{head}: a conflict in {files}', note: "HI-1181 round 1: Strict's update conflicted. {head}: queue.failure.notUpToDate. {files}: its files and where, as a conflict's are." }),
   repick: agentMsg({ id: 'queue.failure.focused.repick', text: "its focused tests couldn't be chosen for what changed in the merge: {paths}", note: 'G20 (HI-1367): its focused tests couldn\'t be picked for the merge. {paths}: the paths, as many as fit.' }),
@@ -251,6 +252,8 @@ export function pauseWait(reason: PauseReason, stuck = false): PauseWait {
     case 'remoteUnsupported':
     case 'fetchFailed':
     case 'remoteDiverged':
+    // HI-3665: git refused the checked-out target's files: what it said put right, then Resume.
+    case 'folderRefused':
       return 'fix'
     case 'wrongBranch':
     case 'staged':
@@ -394,6 +397,8 @@ function failureText(f: FactData['IntegrationFailed'], room: number, about?: Ret
       return say(Q.resolution, { forward: clip(about?.resolution ?? '?', NAME_MAX), source: about?.source ?? '?' })
     case 'folderBusy':
       return say(Q.folderBusy, { target: f.target })
+    case 'folderRefused':
+      return say(Q.folderRefused, { target: f.target })
     case 'notUpToDate': {
       // Strict's update conflicted (HI-1181 round 1): its files and where, as a conflict's are; else as before.
       const head = say(Q.notUpToDate, { target: f.target })

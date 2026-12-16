@@ -3552,6 +3552,11 @@ export interface SessionUsage {
    * tokens counted as any session's.
    */
   costFree?: true
+  /**
+   * Copilot's own running count of the session's premium requests (#454, HI-3668), as its CLI records it; absent for
+   * other CLIs; null (or absent) before it records one.
+   */
+  premiumRequests?: number | null
   /** The session's usage by local day (YYYY-MM-DD in this computer's time zone), for periods (see usageDays.ts). */
   days?: Record<string, DayUsage>
   /** From the parser: each cost report's increase and the tokens it covered by day. Combwork turns them into day costs and removes them. */

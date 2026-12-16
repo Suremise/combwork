@@ -71,6 +71,10 @@
     "text": "the folder {target} is checked out in was busy",
     "note": "What came back: the folder its target branch is checked out in was busy."
   },
+  "queue.failure.folderRefused": {
+    "text": "git refused to update the files in the folder {target} is checked out in, with {target} unmoved",
+    "note": "What the queue recorded (HI-3665): git refused to move the checked-out target’s files (its index or a lock), the target unmoved. Transient: the card is queued again and the queue paused, so it is never a return."
+  },
   "queue.failure.hook": {
     "text": "a git hook refused its merge commit",
     "note": "What came back: a git hook refused the merge commit."
