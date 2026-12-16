@@ -6,7 +6,7 @@ import { join, resolve } from 'path'
 import { pathToFileURL } from 'url'
 import { afterAll, describe, expect, it } from 'vitest'
 // @ts-expect-error: a plain .mjs module without types
-import { checkoutOf, clearDistInfo, copySet, copyToMain, DIST_CLAIM, finishDist, installerFiles, makeDist, makeRelease, planCopy, provenanceProblem, readUnpackedInfo, releaseClaim, RELEASE_CLAIM } from '../scripts/distCopy.mjs'
+import { buildIdentity, checkoutOf, clearDistInfo, copySet, copyToMain, DIST_CLAIM, finishDist, installerFiles, makeDist, makeRelease, planCopy, provenanceProblem, readUnpackedInfo, releaseClaim, RELEASE_CLAIM, replaceVerdict } from '../scripts/distCopy.mjs'
 // @ts-expect-error: a plain .mjs module without types
 import { packagedStatus } from './e2e/runner.mjs'
 import { tempDir } from './tempDir'
@@ -92,6 +92,58 @@ describe('installers built in a worktree (scripts/distCopy.mjs)', () => {
     expect(planCopy({ version: '9.9.9', from: join(wt, 'dist'), to, info: info('ghi'), theirs: null }).refuse).toMatch(/blockmap missing/)
     build(wt, info('ghi'))
     expect(planCopy({ version: '9.9.9', from: join(wt, 'dist'), to, info: info('zzz'), theirs: null }).refuse).toMatch(/doesn't describe this build/)
+  })
+
+  it('knows the same files at another commit by their tree, and replaces only those (HI-3663)', () => {
+    const repo = join(base, 'trees')
+    mkdirSync(repo)
+    git(repo, 'init', '-q', '-b', 'main')
+    writeFileSync(join(repo, 'package.json'), '{ "version": "9.9.9" }\n')
+    git(repo, 'add', '.')
+    git(repo, 'commit', '-qm', 'tested')
+    const tested = buildIdentity(repo)
+    // A merge commit with nothing new: the same tree, another commit.
+    git(repo, 'commit', '-q', '--allow-empty', '-m', 'merge')
+    const merged = buildIdentity(repo)
+    expect(merged.code).not.toBe(tested.code)
+    expect(merged.code).toBe(merged.head.slice(0, 12))
+    expect(merged.tree).toBe(tested.tree)
+    expect(merged.tree).toBe(git(repo, 'rev-parse', '--short=12', 'HEAD^{tree}'))
+    // Uncommitted changes keep the fingerprint's hash of them, the same at either commit.
+    writeFileSync(join(repo, 'b.txt'), 'b\n')
+    const edited = buildIdentity(repo)
+    expect(edited.tree).toBe(`${merged.tree}${edited.code.slice(edited.code.indexOf('+'))}`)
+    rmSync(join(repo, 'b.txt'))
+    const dist = join(repo, 'dist')
+    mkdirSync(dist)
+    writeFileSync(join(dist, 'Combwork-Setup-9.9.9.exe'), 'tested')
+    const theirs = { ...tested, builtAt: '2026-12-12T10:00:00Z' }
+    const verdict = (t: object, info = merged) => replaceVerdict({ dir: dist, version: '9.9.9', info, theirs: t })
+    expect(verdict(theirs)).toEqual({ problem: null, note: expect.stringMatching(/was built from the same files at another commit, [0-9a-f]{12} \(main\) at 2026-12-12T10:00:00Z, where this one is [0-9a-f]{12} \(main\): replacing it$/) })
+    // A build-info.json from before it had a tree: its commit's tree, when its code was clean.
+    const { tree: _t, ...old } = theirs
+    expect(verdict(old).problem).toBeNull()
+    expect(verdict({ ...old, code: `${old.code}+abcdef123456` }).problem).toMatch(/built from other code/)
+    // Other files: refused, as before.
+    writeFileSync(join(repo, 'a.txt'), 'changed\n')
+    git(repo, 'add', '.')
+    git(repo, 'commit', '-qm', 'other')
+    expect(verdict(theirs, buildIdentity(repo))).toEqual({ problem: expect.stringMatching(/built from other code/), note: null })
+    expect(verdict(old, buildIdentity(repo)).problem).toMatch(/built from other code/)
+    // The same code: no word.
+    expect(verdict(theirs, tested)).toEqual({ problem: null, note: null })
+  })
+
+  it('copies over the same files built at another commit, and says so (HI-3663)', () => {
+    const to = join(base, 'same-files-dist')
+    build(wt, { ...info('new1'), tree: 't1' } as Info)
+    mkdirSync(to, { recursive: true })
+    writeFileSync(join(to, 'Combwork-Setup-9.9.9.exe'), 'old')
+    const plan = planCopy({ version: '9.9.9', from: join(wt, 'dist'), to, info: { ...info('new1'), tree: 't1' }, theirs: { ...info('old1', 'cw/tested'), tree: 't1' }, mainHead: head })
+    expect(plan.refuse).toBeNull()
+    expect(plan.copy).toHaveLength(4)
+    expect(plan.note).toMatch(/same files at another commit, old1 \(cw\/tested\) .* where this one is new1 \(cw\/agent\): replacing it$/)
+    expect(planCopy({ version: '9.9.9', from: join(wt, 'dist'), to, info: { ...info('new1'), tree: 't1' }, theirs: { ...info('old1'), tree: 't2' } }).refuse).toMatch(/built from other code: old1/)
   })
 
   // --- Review round 1: several worktrees at once, and failures part-way.
@@ -325,6 +377,32 @@ describe('a release build in dist (makeRelease)', () => {
     expect(made.refused).toBeUndefined()
     expect(steps).toContain('publish')
     expect(buildInfo(root).code).toBe('new')
+  })
+
+  it('builds over one of the same files at another commit, saying so (HI-3663); other files still refuse', () => {
+    // 1.8.1: the tested installer built at 8b508c5ee, the release at PR #20's merge commit e79bbe933, the same tree.
+    const go = (root: string, tree: string) => {
+      const steps: string[] = []
+      const said: string[] = []
+      const id = { version: '9.9.9', code: 'e79bbe933aaa', tree, head: 'e'.repeat(40), branch: 'main' }
+      const made = makeRelease({ root, identity: () => id, run: (cmd: string) => steps.push(cmd), stampApp: () => {}, say: (s: string) => said.push(s), publish: () => steps.push('publish') })
+      return { made, steps, said }
+    }
+    const tested = () => {
+      const root = checkout({ code: '8b508c5eeaaa' })
+      writeFileSync(join(root, 'dist', 'build-info.json'), JSON.stringify({ ...ident('8b508c5eeaaa'), tree: 'tree1', branch: 'cw/HI/HI-3649', builtAt: '2026-12-12T10:00:00Z' }))
+      return root
+    }
+    const same = go(tested(), 'tree1')
+    expect(same.made.refused).toBeUndefined()
+    expect(same.steps).toEqual(['npm run build', 'publish'])
+    const note = /Combwork-Setup-9\.9\.9\.exe was built from the same files at another commit, 8b508c5eeaaa \(cw\/HI\/HI-3649\) at 2026-12-12T10:00:00Z, where this one is e79bbe933aaa \(main\): replacing it\.$/
+    expect(same.said).toEqual([expect.stringMatching(note)])
+    expect(same.made.lines[0]).toMatch(/^Note: /)
+    expect(same.made.lines[0]).toMatch(note)
+    const other = go(tested(), 'tree2')
+    expect(other.steps).toEqual([])
+    expect(other.made.refused).toMatch(/built from other code: 8b508c5eeaaa \(cw\/HI\/HI-3649\) .* where this one is e79bbe933aaa \(main\)\. .*--replace/)
   })
 
   it('code that changed while it was built: no build-info.json, and none left from before', () => {

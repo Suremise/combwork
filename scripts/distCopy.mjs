@@ -33,21 +33,39 @@ export function checkoutOf(cwd) {
 }
 
 /**
- * What a build is made from, read together: { version, code, head, branch }. code is the e2e fingerprint (HEAD plus a
- * hash of uncommitted changes; dist/ and out/ are ignored by git, so the build's own output doesn't count).
+ * The files a commit holds, as code's fingerprint has them (HI-3663): the commit's tree (short) in place of the commit,
+ * with code's hash of uncommitted changes kept, which is the same over the same files at any commit. null when git
+ * can't tell (no such commit here).
+ */
+export function treeOf(root, commit, code) {
+  try {
+    const plus = String(code ?? '').indexOf('+')
+    return git(root, 'rev-parse', '--short=12', `${commit}^{tree}`) + (plus < 0 ? '' : String(code).slice(plus))
+  } catch {
+    return null
+  }
+}
+
+/**
+ * What a build is made from, read together: { version, code, tree, head, branch }. code is the e2e fingerprint (HEAD
+ * plus a hash of uncommitted changes; dist/ and out/ are ignored by git, so the build's own output doesn't count), the
+ * commit a record names; tree is the same files by their content (treeOf), alike at two commits with the same files.
  */
 export function buildIdentity(root) {
+  const code = fingerprint(root)
+  const head = git(root, 'rev-parse', 'HEAD')
   return {
     version: JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version,
-    code: fingerprint(root),
-    head: git(root, 'rev-parse', 'HEAD'),
+    code,
+    tree: treeOf(root, head, code),
+    head,
     branch: git(root, 'branch', '--show-current') || null
   }
 }
 
 /** Why a build's provenance can't be trusted (its identity before and after building differ), or null. */
 export function provenanceProblem(before, after) {
-  const changed = ['version', 'code', 'head', 'branch'].filter((k) => before[k] !== after[k])
+  const changed = ['version', 'code', 'tree', 'head', 'branch'].filter((k) => before[k] !== after[k])
   return changed.length ? `the ${changed.join(', ')} changed while it was built (${changed.map((k) => `${before[k]} → ${after[k]}`).join('; ')})` : null
 }
 
@@ -67,26 +85,32 @@ export function readBuildInfo(dir) {
 }
 
 /**
- * Why the installer of this version in dir mustn't be replaced by a build of info's code, or null. Unless replace, it
- * mustn't when one is there built from other code (another fingerprint in its build-info.json) or from code it can't
- * tell (no build-info.json for this version); one built from the same code may be. Both `npm run dist`'s copy to the
- * main checkout (planCopy) and `npm run release`'s build in its own dist (makeRelease) ask it first (HI-2411).
+ * Whether the installer of this version in dir may be replaced by a build of info's code: { problem, note }, each a
+ * sentence or null. Unless replace, it mustn't (problem) when one is there built from other code or from code it can't
+ * tell (no build-info.json for this version). One built from the same code may be; so may one built from the same
+ * files at another commit (HI-3663: a release builds at the PR's merge commit, whose tree is the tested commit's), and
+ * note says so. The files are build-info.json's tree, or for one written before it had one, its commit's tree when its
+ * code was clean (treeOf). Both `npm run dist`'s copy to the main checkout (planCopy) and `npm run release`'s build in
+ * its own dist (makeRelease) ask it first (HI-2411).
  */
-export function replaceProblem({ dir, version, info, theirs = readBuildInfo(dir), replace = false }) {
+export function replaceVerdict({ dir, version, info, theirs = readBuildInfo(dir), replace = false }) {
   const exe = join(dir, installerName(version))
-  if (replace || !existsSync(exe)) return null
-  if (!theirs || theirs.version !== version) return `${exe} is already there, built from code it can't tell (no build-info.json)`
-  if (theirs.code !== info.code) return `${exe} is already there, built from other code: ${theirs.code}${theirs.branch ? ` (${theirs.branch})` : ''} at ${theirs.builtAt}, where this one is ${info.code}${info.branch ? ` (${info.branch})` : ''}`
-  return null
+  if (replace || !existsSync(exe)) return { problem: null, note: null }
+  if (!theirs || theirs.version !== version) return { problem: `${exe} is already there, built from code it can't tell (no build-info.json)`, note: null }
+  if (theirs.code === info.code) return { problem: null, note: null }
+  const at = (i) => `${i.code}${i.branch ? ` (${i.branch})` : ''}`
+  const theirTree = theirs.tree ?? (theirs.head && !String(theirs.code).includes('+') ? treeOf(dir, theirs.head, theirs.code) : null)
+  if (theirTree && info.tree && theirTree === info.tree) return { problem: null, note: `${exe} was built from the same files at another commit, ${at(theirs)} at ${theirs.builtAt}, where this one is ${at(info)}: replacing it` }
+  return { problem: `${exe} is already there, built from other code: ${at(theirs)} at ${theirs.builtAt}, where this one is ${at(info)}`, note: null }
 }
 
 /**
  * What to do with a worktree's installer: { copy: [file names], refuse: why or null, note: or null }. It copies the
  * whole set or nothing: it refuses when a file of the set is missing in the worktree's dist, or when the build there
  * isn't the one described (build-info.json for another version or code). It refuses (unless replace) when the main
- * dist already has an installer of this name built from other code or from code it can't tell (replaceProblem); one
- * built from the same code is replaced. note: the main checkout is at another commit than this build, which AGENTS.md
- * says it should match.
+ * dist already has an installer of this name built from other code or from code it can't tell (replaceVerdict); one
+ * built from the same code is replaced, as is one from the same files at another commit, which note says (HI-3663).
+ * note also says when the main checkout is at another commit than this build, which AGENTS.md says it should match.
  */
 export function planCopy({ version, from, to, info, theirs = readBuildInfo(to), mainHead = null, replace = false }) {
   const files = installerFiles(version)
@@ -94,9 +118,9 @@ export function planCopy({ version, from, to, info, theirs = readBuildInfo(to), 
   if (missing.length) return { copy: [], refuse: `${missing.join(', ')} missing in ${from}`, note: null }
   const ours = readBuildInfo(from)
   if (!ours || ours.version !== version || ours.code !== info.code) return { copy: [], refuse: `${join(from, 'build-info.json')} doesn't describe this build`, note: null }
-  const refuse = replaceProblem({ dir: to, version, info, theirs, replace })
-  const note = mainHead && info.head && mainHead !== info.head ? `the main checkout is at ${mainHead.slice(0, 12)}, not at this build's commit ${info.head.slice(0, 12)}` : null
-  return { copy: refuse ? [] : files, refuse, note }
+  const { problem: refuse, note: sameFiles } = replaceVerdict({ dir: to, version, info, theirs, replace })
+  const notes = [sameFiles, mainHead && info.head && mainHead !== info.head ? `the main checkout is at ${mainHead.slice(0, 12)}, not at this build's commit ${info.head.slice(0, 12)}` : null].filter(Boolean)
+  return { copy: refuse ? [] : files, refuse, note: notes.length ? notes.join('; ') : null }
 }
 
 /**
@@ -343,31 +367,35 @@ export function giveUpClaim(dist, kind) {
  * What npm run release does once its own checks pass (scripts/release.mjs gives it the real steps; tests give fakes,
  * HI-2411), by dist's rules. It builds in its checkout's own dist, so under the dist's copy lock (which worktrees copying
  * there take too) it first refuses (unless replace) to build over an installer of the same name there built from other
- * code or from code it can't tell (replaceProblem), or while another release or an npm run dist holds the dist;
+ * code or from code it can't tell (replaceVerdict), or while another release or an npm run dist holds the dist;
  * otherwise it takes the release claim (RELEASE_CLAIM) in the same hold, so no copy lands between that check and its
- * build (claimDist). Then it removes an
+ * build (claimDist). One built from the same files at another commit is built over, and it says so first (replaceVerdict,
+ * HI-3663). Then it removes an
  * earlier build's records (clearDistInfo); builds out/ (run), stamps the app as a release (local: false, #1647), and
  * publishes (publish: the draft and electron-builder's upload); then finishDist without a copy, so
  * dist/build-info.json describes the installer it uploaded; and gives up its claim (a failed step that exits leaves it
  * to its dead pid). Returns { refused: why } (nothing built) or { lines } to print.
  */
-export function makeRelease({ root, replace = false, run, publish, identity = buildIdentity, clear = clearDistInfo, finish = finishDist, stampApp = writeAppIdentity }) {
+export function makeRelease({ root, replace = false, run, publish, identity = buildIdentity, clear = clearDistInfo, finish = finishDist, stampApp = writeAppIdentity, say = console.log }) {
   const dist = join(root, 'dist')
   const before = identity(root)
+  let note = null
   const refused = claimDist(dist, 'release', {
     code: before.code,
     check: () => {
-      const problem = replaceProblem({ dir: dist, version: before.version, info: before, replace })
-      return problem ? `Not built: ${problem}. Move it aside to keep it, or run again with --replace to build over it.` : null
+      const verdict = replaceVerdict({ dir: dist, version: before.version, info: before, replace })
+      note = verdict.note
+      return verdict.problem ? `Not built: ${verdict.problem}. Move it aside to keep it, or run again with --replace to build over it.` : null
     }
   })
   if (refused) return { refused }
   try {
+    if (note) say(`${note}.`)
     clear(dist)
     run('npm run build')
     stampApp(root, { version: before.version, commit: before.head, local: false })
     publish()
-    return { lines: finish({ root, before, after: identity(root), copy: false }) }
+    return { lines: [...(note ? [`Note: ${note}.`] : []), ...finish({ root, before, after: identity(root), copy: false })] }
   } finally {
     giveUpClaim(dist, 'release')
   }
