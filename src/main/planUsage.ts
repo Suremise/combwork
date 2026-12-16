@@ -40,8 +40,11 @@ function mergeLimit(kept: PlanLimit | undefined, next: PlanLimit, now: number, k
   if (resetPassed(next, now)) {
     if (kept && !resetPassed(kept, now)) return kept
     if (!keepPastReset) return undefined
-    // Both over (HI-3668: a provider whose readings come now and then keeps its last): the later period's, else the new one.
-    return kept && Date.parse(kept.resetsAt!) > Date.parse(next.resetsAt!) ? kept : next
+    // Both over (HI-3668: a provider whose readings come now and then keeps its last): the later period's; within one
+    // period the one reported later (HR1's round 1: a resumed session's older snapshot never replaces a newer one).
+    if (!kept) return next
+    if (!samePeriod(kept.resetsAt, next.resetsAt)) return Date.parse(kept.resetsAt!) > Date.parse(next.resetsAt!) ? kept : next
+    return later(kept.reportedAt, next.reportedAt) === kept.reportedAt && kept.reportedAt !== next.reportedAt ? kept : next
   }
   if (!kept || resetPassed(kept, now)) return next
   // Against the latest the allowance was seen as it is (allowanceAt), not the age of the share kept: a delayed report of
@@ -192,7 +195,9 @@ export function mergePlanUsage(kept: PlanUsage | undefined, report: PlanUsage, n
   ].filter((l): l is PlanLimit => !!l)
   // A report of the plan's name alone (HI-2734: agy's plan_tier without its quota) says nothing new of the figures: they
   // stay as of when they were reported.
-  const updatedAt = report.limits.length || !kept ? report.updatedAt : kept.updatedAt
+  // Readings that come now and then (HI-3668, HR1's round 1): as of the readings kept, so a delayed report whose figures
+  // were all turned down never rolls the age back; one whose figures were kept is as of the later of the two.
+  const updatedAt = keepPastReset && kept ? (limits.some((l) => l.reportedAt === report.updatedAt) ? later(kept.updatedAt, report.updatedAt)! : kept.updatedAt) : report.limits.length || !kept ? report.updatedAt : kept.updatedAt
   return { ...report, plan: report.plan ?? kept?.plan ?? null, limits, updatedAt }
 }
 

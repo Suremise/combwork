@@ -187,6 +187,27 @@ describe("Copilot's last quotas, kept when its sessions record none (HI-3668)", 
     expect(merged.limits.find((l) => l.id === 'premium_interactions')!.usedPercent).toBeCloseTo(40, 6)
   })
 
+  it("a delayed snapshot of a period that's over never replaces a newer one, nor rolls back its age (HR1's round 1)", () => {
+    const reset = new Date(AT + DAY).toISOString()
+    const later = AT + 16 * DAY
+    // Kept: 80% used, recorded the day before the reset; then a resumed session carries one from 20 days before, same period.
+    const kept = mergePlanUsage(undefined, copilot(AT, reset, 20), AT, undefined, undefined, true)
+    const older = mergePlanUsage(kept, copilot(AT - 20 * DAY, reset, 90), later, undefined, undefined, true)
+    const premium = older.limits.find((l) => l.id === 'premium_interactions')!
+    expect(premium.usedPercent).toBeCloseTo(80, 6)
+    expect(premium.reportedAt).toBe(new Date(AT).toISOString())
+    expect(older.updatedAt).toBe(new Date(AT).toISOString())
+    // In the reverse order, the newer one replaces the older.
+    const first = mergePlanUsage(undefined, copilot(AT - 20 * DAY, reset, 90), AT - 20 * DAY, undefined, undefined, true)
+    const newer = mergePlanUsage(first, copilot(AT, reset, 20), later, undefined, undefined, true)
+    expect(newer.limits.find((l) => l.id === 'premium_interactions')!.usedPercent).toBeCloseTo(80, 6)
+    expect(newer.updatedAt).toBe(new Date(AT).toISOString())
+    // One of an earlier period, turned down: the kept reading and its age stay as they were.
+    const october = mergePlanUsage(kept, copilot(AT - 40 * DAY, new Date(AT - 30 * DAY).toISOString(), 10), later, undefined, undefined, true)
+    expect(october.limits.find((l) => l.id === 'premium_interactions')!.reportedAt).toBe(new Date(AT).toISOString())
+    expect(october.updatedAt).toBe(new Date(AT).toISOString())
+  })
+
   it('a reading whose period is over is never warned of', () => {
     const update = vi.spyOn(config, 'update').mockImplementation(((fn: (c: ReturnType<typeof config.get>) => void) => fn(config.get())) as never)
     const key = 'copilot:premium_interactions'
