@@ -1088,6 +1088,12 @@
   "settings.advanced.copilot.turnFailed.errorType.title": {
     "placeholders": {}
   },
+  "settings.advanced.copilot.usage.premiumRequestsField.desc": {
+    "placeholders": {}
+  },
+  "settings.advanced.copilot.usage.premiumRequestsField.title": {
+    "placeholders": {}
+  },
   "settings.advanced.copilotFooter.desc": {
     "placeholders": {
       "mode": "plain",

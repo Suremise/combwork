@@ -1855,6 +1855,14 @@
     "defaultMessage": "As of {when}. Updates while a session is running.",
     "description": "The last line of the status bar's plan limits tooltip (GitHub issue #1): when the limits were reported ({when}: \"4 minutes ago\")."
   },
+  "workspace.statusBar.asOfDay": {
+    "defaultMessage": "as of {day}",
+    "description": "The status bar's plan limits (HI-3668), after the figures, when they were recorded before today: the day ({day}: \"13 Dec\"). Lower case; keep it short."
+  },
+  "workspace.statusBar.asOfSporadic": {
+    "defaultMessage": "As of {when}. {provider} records its quotas only now and then: these are the last it recorded.",
+    "description": "The last line of the status bar's plan limits tooltip (HI-3668) for a coding agent ({provider}: GitHub Copilot) that records its plan's quotas rarely: when they were recorded ({when}: \"4 days ago\")."
+  },
   "workspace.statusBar.awakeTip": {
     "defaultMessage": "Windows won't sleep until the agents finish (the screen may still turn off). Settings → General → Keep the PC awake while agents work.",
     "description": "Tooltip on the status bar's keep-awake note. Keep the setting's path as Settings shows it."
@@ -1906,6 +1914,14 @@
   "workspace.statusBar.openWorkspace": {
     "defaultMessage": "Open a workspace",
     "description": "The status bar with no workspace open: opens one."
+  },
+  "workspace.statusBar.outOfDateLine": {
+    "defaultMessage": "{label} limit: out of date, its period ended {day}",
+    "description": "A line of the status bar's plan limits tooltip (HI-3668) for a limit whose period has ended with no newer reading: its name ({label}: \"Premium requests\") and the day its period ended ({day}: \"1 Dec\")."
+  },
+  "workspace.statusBar.outOfDateShort": {
+    "defaultMessage": "out of date",
+    "description": "The status bar's plan limits (HI-3668), after the coding agent's icon, when every limit it last recorded is of a period that has ended since: no figure is shown. Lower case; keep it short."
   },
   "workspace.statusBar.planLine": {
     "defaultMessage": "{provider}{hasPlan, select, yes { ({plan} plan)} other {}}",

@@ -1,5 +1,11 @@
 # Release Notes
 
+## Unreleased
+
+### Fixed
+
+- **Copilot's plan limits no longer vanish** (HI-3668). Recent versions of Copilot (1.0.121 and later) record your plan's quotas in their session files only now and then, if at all, so once a month's period ended, the status bar and the **Overview** showed nothing for Copilot. Combwork now keeps the last quotas any session recorded and says how old they are: **as of** the day, once they're from before today. A quota whose period has ended since shows as **out of date**, with the day it ended, never as the share it had, and is never warned of. A Copilot session's own premium requests now show in its session details on the **Overview**.
+
 ## 1.8.1 — 2026-12-13
 
 ### Fixed

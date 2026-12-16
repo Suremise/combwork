@@ -6,7 +6,7 @@ import { cardsWait } from '../components/watchLine'
 import { KeybindingsEditor } from '../components/Keybindings'
 import type { CompactionEvent, GitDiff, GitStatus, McpServerInfo, MemorySource, PlanLimit, PlanUsage, ProjectConfig, ProjectInfo, ProviderId, SessionListItem, SessionUsage, SkillInfo, UnusedWorktree } from '@shared/types'
 import { unpricedModel, unpricedText, usesOwnPrices, zeroCostNote } from '@shared/prices'
-import { formatDateTime, formatDayLabel } from '@shared/dates'
+import { formatDateTime, formatDayLabel, formatShortDay } from '@shared/dates'
 import { agentChoosesMcp, agentGetsMcp, agentMcpText, serverAddedIn } from '@shared/agentMcp'
 import { gitFixText, gitProblemText } from '@shared/gitTool'
 import { UnusedHeading, UnusedWorkNotice, UnusedWorktreesLine, UnusedWorktreesSection, useUnusedWorktrees } from '../components/UnusedWorktrees'
@@ -58,7 +58,7 @@ import { MergeSlotList, projectSlots, useMergeSlots } from '../components/MergeS
 import { cx, formatDuration, formatNumber, formatTokens, resetsIn, timeAgo } from '../util'
 import { useLiveUsage, useNow } from '../usage'
 import { fmt, msg, tr, tRich } from '@shared/i18n'
-import { limitName, limitWindow } from '@shared/planLimits'
+import { limitName, limitWindow, shownLimits, type ShownLimit } from '@shared/planLimits'
 import { samePath } from '@shared/movePaths'
 import { agentFolder, awayFromProject, legacyOf, placeText, workFolderOf } from '../agentPlace'
 
@@ -173,7 +173,13 @@ const M = {
   planOnly: msg({ id: 'project.limit.planOnly', defaultMessage: "Your plan: {plan}. {provider} hasn’t reported this plan’s limits yet.", description: "In place of the plan limits when the provider said the plan's name but no limits (HI-2734: Antigravity's plan tier). {plan} is the plan's name as the provider says it." }),
   noLimits: msg({ id: 'project.limit.notReported', defaultMessage: "{provider} hasn’t reported your plan’s limits in its sessions so far. Its sessions report them as they run; accounts that use an API key have none.", description: 'In place of the plan limits while none is known (HI-2734): no session of the coding agent ({provider}) has reported any yet.' }),
   limitNotIncluded: msg({ id: 'project.limit.notIncluded', defaultMessage: 'Not in your plan', description: "A plan limit's figure when the provider says the plan's allowance for it is 0 (HI-2734: Copilot Free has no premium requests), in place of a percent." }),
-  limitNotIncludedSub: msg({ id: 'project.limit.notIncludedSub', defaultMessage: 'an allowance of 0', description: 'Under a plan limit the plan does not include (HI-2734): its allowance, as the provider reported it, is 0.' })
+  limitNotIncludedSub: msg({ id: 'project.limit.notIncludedSub', defaultMessage: 'an allowance of 0', description: 'Under a plan limit the plan does not include (HI-2734): its allowance, as the provider reported it, is 0.' }),
+  premiumRequests: msg({ id: 'project.session.premiumRequests', defaultMessage: 'Premium requests', description: "A card's title on a session's Overview (HI-3668): how many of GitHub Copilot's premium requests the session has used." }),
+  premiumRequestsSub: msg({ id: 'project.session.premiumRequestsSub', defaultMessage: 'this session, so far', description: 'Under the number of premium requests a session has used (HI-3668).' }),
+  premiumRequestsTip: msg({ id: 'project.session.premiumRequestsTip', defaultMessage: "The premium requests this session has used, as {provider} records them. Your plan's allowance is under Plan limits.", description: 'Tooltip on a session\'s premium requests card (HI-3668). {provider} is the coding agent (GitHub Copilot).' }),
+  limitOutOfDate: msg({ id: 'project.limit.outOfDate', defaultMessage: 'Out of date', description: "A plan limit's figure (HI-3668) when its period has ended and the coding agent has recorded no newer reading since: in place of a percent." }),
+  limitOutOfDateSub: msg({ id: 'project.limit.outOfDateSub', defaultMessage: 'its period ended {day}', description: 'Under an out-of-date plan limit (HI-3668): the day its period ended ({day}: "1 Dec").' }),
+  sporadicLimits: msg({ id: 'project.limit.sporadic', defaultMessage: '{provider} records its quotas only now and then: these are the last it recorded.', description: 'Under the plan limits of a coding agent ({provider}: GitHub Copilot) that records its plan\'s quotas rarely (HI-3668), so the figures shown can be days old.' })
 }
 
 const C = {
@@ -857,6 +863,10 @@ function SessionDetails({ project, items }: { project: ProjectInfo; items: Sessi
                   tip={[tr(M.sessionCostTip, { estimated: costEstimated ? 'yes' : 'no', company: provider.company, provider: provider.name }), zeroCostNote(cost, costEstimated, totalIn + u.outputTokens, provider.name)].filter(Boolean).join('\n\n')}
                 />
               )}
+              {typeof u.premiumRequests === 'number' && (
+                // Copilot's own count of the session's premium requests (#454, HI-3668), as its CLI records it.
+                <Card title={tr(M.premiumRequests)} value={formatNumber(u.premiumRequests)} sub={tr(M.premiumRequestsSub)} tip={tr(M.premiumRequestsTip, { provider: provider.name })} />
+              )}
               {cost === null && unpricedModel(u.provider, u.model, settings) && (
                 <Card title={tr(M.cost)} value={tr(M.unknownCost)} sub={tr(M.noPriceFor, { model: u.model ?? '' })} tip={unpricedText(u.model!, provider.name)} />
               )}
@@ -931,20 +941,23 @@ export function PlanLimits({ provider }: { provider: ProviderId }) {
                 <strong>{name}</strong>
                 {email && <span className="faint"> {email}</span>}
               </div>
-              <LimitCards kept={byConnection[id]} now={now} provider={p.name} tip={(l) => tr(M.limitTipConnection, { window: limitWindow(l), label: limitName(l), name })} none={p.text?.noPlanLimits ? tr(p.text.noPlanLimits) : tr(M.noConnectionLimits, { name })} />
+              <LimitCards kept={byConnection[id]} now={now} sporadic={!!p.capabilities.usage?.planUsageSporadic} provider={p.name} tip={(l) => tr(M.limitTipConnection, { window: limitWindow(l), label: limitName(l), name })} none={p.text?.noPlanLimits ? tr(p.text.noPlanLimits) : tr(M.noConnectionLimits, { name })} />
             </div>
           )
         })}
       </>
     )
   }
-  return <LimitCards kept={kept} now={now} tip={(l) => tr(M.limitTip, { window: limitWindow(l), label: limitName(l), provider: providerName(provider) })} none={p.text?.noPlanLimits ? tr(p.text.noPlanLimits) : tr(M.noLimits, { provider: p.name })} provider={p.name} />
+  return <LimitCards kept={kept} now={now} sporadic={!!p.capabilities.usage?.planUsageSporadic} tip={(l) => tr(M.limitTip, { window: limitWindow(l), label: limitName(l), provider: providerName(provider) })} none={p.text?.noPlanLimits ? tr(p.text.noPlanLimits) : tr(M.noLimits, { provider: p.name })} provider={p.name} />
 }
 
-/** A CLI's or a connection's limits as cards, or `none` before any is current. */
-function LimitCards({ kept, now, tip, none, provider }: { kept: PlanUsage | undefined; now: number; tip: (l: PlanLimit) => string; none: string; provider: string }) {
-  // A limit whose reset has passed with no new report isn't shown as it was (#383).
-  const usage = kept && { ...kept, limits: kept.limits.filter((l) => !l.resetsAt || Date.parse(l.resetsAt) > now) }
+/**
+ * A CLI's or a connection's limits as cards, or `none` before any is current. `sporadic` (HI-3668): its readings come
+ * now and then, so the last of a period that has ended is shown as out of date rather than left out.
+ */
+function LimitCards({ kept, now, sporadic, tip, none, provider }: { kept: PlanUsage | undefined; now: number; sporadic: boolean; tip: (l: PlanLimit) => string; none: string; provider: string }) {
+  // A limit whose reset has passed with no new report isn't shown as it was (#383), at most as out of date (HI-3668).
+  const usage = kept && { ...kept, limits: shownLimits(kept.limits, now, sporadic) }
   const title = (l: PlanLimit): string => {
     const name = limitName(l)
     // A name the provider gives (HI-1125) is shown as it is, never capitalised ("gpt-5.2-codex-sonic").
@@ -952,8 +965,11 @@ function LimitCards({ kept, now, tip, none, provider }: { kept: PlanUsage | unde
   }
   // Its counts, where the provider says them (HI-2734: Copilot's requests), in its (i).
   const tipOf = (l: PlanLimit): string => (l.used !== undefined && l.entitlement !== undefined ? `${tip(l)}\n${tr(M.limitCounts, { used: l.used, entitlement: l.entitlement })}` : tip(l))
-  const card = (l: PlanLimit): React.ReactNode =>
-    l.unlimited ? (
+  const card = (l: ShownLimit): React.ReactNode =>
+    l.outOfDate ? (
+      // Its period over, no newer reading (HI-3668): said so with the day it ended, never the share it had.
+      <Card key={l.id} title={title(l)} value={tr(M.limitOutOfDate)} sub={tr(M.limitOutOfDateSub, { day: formatShortDay(l.resetsAt!) })} tip={tip(l)} />
+    ) : l.unlimited ? (
       // An unlimited one (HI-2734): said so, with no meter and no percent.
       <Card key={l.id} title={title(l)} value={tr(M.limitUnlimited)} sub={tr(M.limitUnlimitedSub, { hasReset: l.resetsAt ? 'yes' : 'no', when: l.resetsAt ? resetsIn(l.resetsAt) : '' })} tip={tipOf(l)} />
     ) : l.notIncluded ? (
@@ -973,6 +989,7 @@ function LimitCards({ kept, now, tip, none, provider }: { kept: PlanUsage | unde
           {tr(M.planLimits, { plan: usage.plan || 'none', when: timeAgo(usage.updatedAt) })}
         </div>
         <div className="cards">{usage.limits.map(card)}</div>
+        {sporadic && <p className="hint" data-plan-sporadic="">{tr(M.sporadicLimits, { provider })}</p>}
       </>
     )
   // The plan's name alone (HI-2734): said as it is, with no meter made up.
